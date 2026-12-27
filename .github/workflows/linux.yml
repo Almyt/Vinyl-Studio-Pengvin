@@ -1,0 +1,63 @@
+name: Linux release
+on:
+  push:
+    branches: [pengvin]
+    tags: ['v*-pengvin.*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libfuse3-dev libegl1 libegl-mesa0 libgl1-mesa-dri libgles2 imagemagick
+          rustup update stable
+          rustup default stable
+      - name: Build
+        run: bash build.sh
+      - name: Test
+        run: |
+          bash test.sh
+          cargo test --manifest-path upstream/Cargo.toml --release --locked --bin VinylBridge
+          package/vinyl-studio/bin/VinylBridge list > /tmp/vehicles.json
+          python3 -c 'import json; cars=json.load(open("/tmp/vehicles.json")); assert len(cars)>100'
+      - name: Check runtime libraries and package
+        run: |
+          python3 scripts/check_elf.py package/vinyl-studio
+          mkdir -p dist
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("native/mod.toml","rb"))["version"])')
+          asset="Vinyl-Studio-Pengvin-v${version}-Linux-x86_64.tar.gz"
+          tar --sort=name -czf "dist/$asset" -C package vinyl-studio
+          (cd dist && sha256sum "$asset" > "$asset.sha256")
+          python3 scripts/catalog.py --repo "$GITHUB_REPOSITORY" --tag "v$version" "dist/$asset" dist/catalog.json
+          tar -tzf "dist/$asset"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vinyl-Studio-Pengvin-Linux
+          path: dist/
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Vinyl-Studio-Pengvin-Linux
+          path: dist/
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 -c 'import json,os; d=json.load(open("dist/catalog.json")); assert d["mods"][0]["prebuilt"]["tag"] == os.environ["GITHUB_REF_NAME"]'
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Vinyl Studio Pengvin $GITHUB_REF_NAME" --prerelease --verify-tag --notes "Linux x86-64 PengVIn port of Vinyl Studio. This prerelease provides the native mod, local editor, checksum and Mod Browser catalog. Test on a separate save before regular use."
