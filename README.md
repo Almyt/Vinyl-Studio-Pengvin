@@ -1,6 +1,6 @@
 # Vinyl Studio Pengvin
 
-An unofficial Linux port of [Vinyl Studio](https://github.com/drdredd007/VinylStudio) by drdredd007 and Vinyl Studio contributors, for the PengVIn native mod loader.
+A Linux port of [Vinyl Studio](https://github.com/drdredd007/VinylStudio) by drdredd007 and Vinyl Studio contributors, for the PengVIn native mod loader.
 
 Create vehicle liveries from images, text and shapes in a local browser-based 3D editor. Inspect the vehicle from any angle, import an exact UV atlas or export a painting template. Publish your design to Vice Auto Customs using Vinyl Studio's original exporter.
 
