@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "mods": [
+    {
+      "id": "vinyl-studio",
+      "name": "Vinyl Studio Pengvin",
+      "version": "1.3.2-pengvin.1",
+      "author": "drdredd007 and Vinyl Studio contributors",
+      "category": "Vehicles",
+      "summary": "Local vehicle livery editor and native workshop integration.",
+      "description": "Vinyl Studio for PengVIn. Create and publish custom vehicle liveries locally.",
+      "library": "libvinyl_studio.so",
+      "upstream": "https://github.com/drdredd007/VinylStudio",
+      "notes": "Close the game and launcher, then run bash \"$HOME/.local/share/PengVIn/mods/vinyl-studio/start.sh\" (or use your custom mods path). Requires Python 3.11+, FUSE 3, ImageMagick and a systemd user session. Activate published liveries in the editor, then purchase through Vice Auto Customs.",
+      "prebuilt": {
+        "repo": "Almyt/Vinyl-Studio-Pengvin",
+        "tag": "v1.3.2-pengvin.1",
+        "asset": "Vinyl-Studio-Pengvin-v1.3.2-pengvin.1-Linux-x86_64.tar.gz",
+        "sha256": "a239317838b8ffa06cfd057704cbb86fd8348efc710b2dcc53a7606f13ff8da7",
+        "size": 1835117
+      }
+    }
+  ]
+}
