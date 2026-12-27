@@ -77,6 +77,10 @@ int space(const char*,struct statvfs*st){if(statvfs(game.c_str(),st)<0)return -e
 }
 int main(int argc,char**argv){
     try{
+        if(argc==2 && std::string(argv[1])=="--check"){
+            std::cout<<"FUSE runtime "<<fuse_version()<<"\n";
+            return 0;
+        }
         if(argc!=4)throw std::runtime_error("Usage: mount-overlay GAME GENERATION MOUNTPOINT");
         game=fs::canonical(argv[1]);auto set=fs::canonical(argv[2]);
         auto mount=fs::canonical(argv[3]);

@@ -1,7 +1,7 @@
 name = "Vinyl Studio Pengvin"
-version = "1.3.2-pengvin.1"
+version = "1.3.2-pengvin.2"
 abi = "1.8"
-author = "drdredd007 and Vinyl Studio contributors"
+author = "Almyt (PengVIn port), drdredd007 (original author)"
 description = "Vinyl Studio for PengVIn. Create and publish custom vehicle liveries locally."
 library = "libvinyl_studio.so"
 enabled = false

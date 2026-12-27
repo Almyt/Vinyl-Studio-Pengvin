@@ -41,6 +41,7 @@ def publish(d):
     try:
         if not deploy.installed(): raise b.Error("Install Vinyl Studio Pengvin first.")
         b.check_closed()
+        deploy.select_mount_helper()
         import fcntl
         with (deploy.DATA/"build.lock").open("a") as lock:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)

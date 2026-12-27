@@ -26,6 +26,28 @@ ACTIVE = DATA/"active.txt"
 VIEW = DATA/"view"
 SETS = DATA/"sets"
 
+def select_mount_helper(bindir=None):
+    """Use a helper linked against a FUSE ABI available on this host."""
+    bindir = Path(bindir) if bindir is not None else MOD/"bin"
+    errors = []
+    for name in ("mount-overlay-fuse4", "mount-overlay"):
+        helper = bindir/name
+        if not helper.is_file() or not os.access(helper, os.X_OK):
+            continue
+        try:
+            probe = subprocess.run([str(helper), "--check"], text=True,
+                                   capture_output=True, timeout=10,
+                                   env=dict(os.environ, LD_BIND_NOW="1"))
+            if probe.returncode == 0 and probe.stdout.startswith("FUSE runtime "):
+                return helper
+            errors.append(name + ": " + (probe.stderr.strip() or probe.stdout.strip() or f"exit {probe.returncode}"))
+        except (OSError, subprocess.TimeoutExpired) as e:
+            errors.append(name + ": " + str(e))
+    detail = "\n".join(errors) or "No executable mount helper found. Reinstall Vinyl Studio Pengvin."
+    raise b.Error("No compatible FUSE mount helper. Install your distribution's FUSE 3 runtime "
+                  "(libfuse3.so.3 or libfuse3.so.4) and reopen the editor.\n" + detail)
+
+
 def installed():
     return (MOD/"mod.toml").is_file() and os.access(BRIDGE, os.X_OK)
 
@@ -101,6 +123,10 @@ def wait():
             for k,fragment,name in TARGETS:
                 check(game,VIEW,gen,k,fragment,name)
             return
+        state = subprocess.run(["systemctl", "--user", "show", "--property=ActiveState",
+                                "--value", UNIT], capture_output=True, text=True)
+        if state.returncode or state.stdout.strip() in ("failed", "inactive", "deactivating"):
+            raise b.Error("Archive mount service stopped unexpectedly. Inspect journalctl --user -u " + UNIT)
         time.sleep(1)
     raise b.Error("View did not mount; inspect journalctl --user -u "+UNIT)
 
@@ -108,6 +134,7 @@ def activate(game,gen,bridge):
     b.check_closed()
     if not installed() or not SELECTION.is_file():
         raise b.Error("Open Vinyl Studio Pengvin once to configure it.")
+    select_mount_helper()
     old_game,old_gen,_ = active()
     stop()
     try:
@@ -128,9 +155,10 @@ def serve():
     game,gen,bridge = active()
     if gen is None:
         return
+    helper = select_mount_helper()
     b.run(bridge,"verify-layers",game,gen)
-    os.execv(str(MOD/"bin/mount-overlay"),
-             [str(MOD/"bin/mount-overlay"),str(game),str(gen),str(VIEW)])
+    print("Using FUSE helper:", helper.name, flush=True)
+    os.execv(str(helper), [str(helper),str(game),str(gen),str(VIEW)])
 
 def q(value):
     return '"'+str(value).replace("\\","\\\\").replace('"','\\"').replace("%","%%").replace("$","$$")+'"'
@@ -151,6 +179,7 @@ def prerequisites():
         raise b.Error("Missing dependencies: "+", ".join(missing)+". Please install FUSE 3 and ImageMagick using your distribution’s package manager")
     if not Path("/dev/fuse").exists():
         raise b.Error("FUSE is not available.")
+    select_mount_helper()
     b.run("systemctl","--user","show-environment",stdout=subprocess.DEVNULL)
 
 def desktop_entry():
@@ -172,6 +201,7 @@ def setup(explicit=None):
         raise b.Error("Run as your regular desktop user, without sudo.")
     if not installed():
         raise b.Error("Install Vinyl Studio Pengvin through the Mod Browser first.")
+    prerequisites()
     if SELECTION.exists():
         game,gen,_ = active()
         if explicit and b.game_check(explicit) != game:
@@ -187,7 +217,6 @@ def setup(explicit=None):
         desktop_entry()
         return
     b.check_closed()
-    prerequisites()
     game = configured_game(explicit)
     DATA.mkdir(parents=True,exist_ok=True)
     VIEW.mkdir(exist_ok=True)

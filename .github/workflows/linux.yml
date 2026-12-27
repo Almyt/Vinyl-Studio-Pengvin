@@ -18,11 +18,13 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libfuse3-dev libegl1 libegl-mesa0 libgl1-mesa-dri libgles2 imagemagick
+          sudo apt-get install -y build-essential pkg-config libfuse3-dev meson ninja-build libegl1 libegl-mesa0 libgl1-mesa-dri libgles2 imagemagick
           rustup update stable
           rustup default stable
       - name: Build
         run: bash build.sh
+      - name: Build FUSE ABI 4 helper
+        run: bash scripts/build-fuse4.sh "$RUNNER_TEMP/vinyl-fuse4"
       - name: Test
         run: |
           bash test.sh
@@ -31,7 +33,7 @@ jobs:
           python3 -c 'import json; cars=json.load(open("/tmp/vehicles.json")); assert len(cars)>100'
       - name: Check runtime libraries and package
         run: |
-          python3 scripts/check_elf.py package/vinyl-studio
+          LD_LIBRARY_PATH="$RUNNER_TEMP/vinyl-fuse4/prefix/lib" python3 scripts/check_elf.py package/vinyl-studio --require-dual-fuse
           mkdir -p dist
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("native/mod.toml","rb"))["version"])')
           asset="Vinyl-Studio-Pengvin-v${version}-Linux-x86_64.tar.gz"

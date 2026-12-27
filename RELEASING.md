@@ -2,12 +2,14 @@
 
 Build jobs use a Linux x86-64 runner with glibc 2.35, build the locked Rust exporter, compile the native library and FUSE helper, run offline tests and package the runtime directory.
 
+Release packages include both the FUSE ABI 3 and ABI 4 mount helpers. CI builds the latter against a pinned libfuse 3.17.1 build; the library itself is not shipped. The editor uses the available system runtime and checks it before publication.
+
 The release tag must match the version in `native/mod.toml`, with a leading `v`. The GitHub Actions workflow publishes the package, SHA-256 checksum and a ready-to-use `catalog.json` as release assets. Release tags are immutable.
 
 After the release has been built:
 
 ```bash
-gh release download v1.3.2-pengvin.1 --pattern catalog.json
+gh release download v1.3.2-pengvin.2 --pattern catalog.json --clobber
 git add catalog.json
 git commit -m "Publish PengVIn mod catalog"
 git push

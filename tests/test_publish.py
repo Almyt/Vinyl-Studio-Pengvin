@@ -31,6 +31,7 @@ class Publication(unittest.TestCase):
             patch.multiple(d,DATA=self.data,SETS=self.sets,SELECTION=self.selection,
                            ACTIVE=self.data/"active.txt",VIEW=self.data/"view",BRIDGE=self.bridge),
             patch.object(d,"installed",return_value=True),
+            patch.object(d,"select_mount_helper"),
             patch.object(b,"check_closed"),
             patch.object(b,"SUPPORTED",{"car1":"Car 1","car2":"Car 2"}),
             patch.multiple(server,game=self.game,bridge=self.bridge,cars=[{"code":"car1"},{"code":"car2"}])
@@ -84,6 +85,34 @@ class Publication(unittest.TestCase):
                 server.publish(self.payload("Failed"))
         self.assertIsNone(server.selected())
         self.assertEqual(list(self.sets.iterdir()),[])
+
+class FuseHelper(unittest.TestCase):
+    def test_selects_compatible_helper(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            old = root/"mount-overlay"
+            new = root/"mount-overlay-fuse4"
+            def helper(p, script):
+                p.write_text("#!/bin/sh\n" + script + "\n")
+                p.chmod(0o755)
+            helper(old, 'echo "FUSE runtime 310"')
+            helper(new, 'echo "FUSE runtime 317"')
+            self.assertEqual(d.select_mount_helper(root), new)
+            helper(new, 'echo "libfuse3.so.4: not found" >&2; exit 127')
+            self.assertEqual(d.select_mount_helper(root), old)
+            helper(old, 'echo "libfuse3.so.3: not found" >&2; exit 127')
+            with self.assertRaisesRegex(b.Error, "No compatible FUSE mount helper"):
+                d.select_mount_helper(root)
+
+    def test_service_stops_without_waiting(self):
+        import subprocess
+        with patch.object(d.os.path, "ismount", return_value=False), \
+             patch.object(d.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "failed\n", "")), \
+             patch.object(d.time, "sleep") as sleep:
+            with self.assertRaisesRegex(b.Error, "service stopped unexpectedly"):
+                d.wait()
+            sleep.assert_not_called()
+
 
 if __name__=="__main__":
     unittest.main()

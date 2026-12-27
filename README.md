@@ -1,6 +1,6 @@
 # Vinyl Studio Pengvin
 
-A Linux port of [Vinyl Studio](https://github.com/drdredd007/VinylStudio) by drdredd007 and Vinyl Studio contributors, for the PengVIn native mod loader.
+A Linux port of [Vinyl Studio](https://github.com/drdredd007/VinylStudio) by drdredd007 and Vinyl Studio contributors, adapted for PengVIn by Almyt.
 
 Create vehicle liveries from images, text and shapes in a local browser-based 3D editor. Inspect the vehicle from any angle, import an exact UV atlas or export a painting template. Publish your design to Vice Auto Customs using Vinyl Studio's original exporter.
 
@@ -9,7 +9,7 @@ Create vehicle liveries from images, text and shapes in a local browser-based 3D
 - Linux x86-64, glibc 2.35 or later.
 - PengVIn with native mod ABI 1.8 or later.
 - A supported local game installation configured in PengVIn.
-- Python 3.11+, FUSE 3, ImageMagick, a systemd user session, and a WebGL 2-capable browser.
+- Python 3.11+, FUSE 3 (library ABI 3 or 4), ImageMagick, a systemd user session, and a WebGL 2-capable browser.
 
 Use your distribution's package manager to install missing runtime dependencies. For example:
 
@@ -39,15 +39,26 @@ The first run also creates a **Vinyl Studio Pengvin** application-menu shortcut 
 
 Extract the Linux release's `vinyl-studio/` directory into the active PengVIn mods directory. Do not mix files from different release versions. Launch the editor as described above.
 
-## Create and publish
+## How to use
 
-1. Close the game and PengVIn. Open the editor.
-2. Select a vehicle. Add an image, text or shapes. Use **UV atlas** to import a complete texture designed for that exact model; **Export UV template** saves the vehicle's painting guide.
-3. Save an editable project if desired. Linux editor projects use the `.vinyl-linux` format.
-4. Choose **Add to game**. Wait for verification and activation.
-5. Launch PengVIn with Vinyl Studio Pengvin enabled. Visit **Vice Auto Customs → Customizable Liveries → Vinyl Studio**. Cycle between published styles and purchase with the game's normal shop prompts.
+1. Close the game and PengVIn.
+2. Open **Vinyl Studio Pengvin** from your Linux applications menu. On first use, run the command in the installation section above.
+3. Select the car you want to customize.
+4. Import images, add text or shapes, and preview your design in 3D.
+5. Click **Add to game** and wait for the process to finish.
+6. Launch PengVIn with the mod enabled.
+7. Visit **Vice Auto Customs → Customizable Liveries → Vinyl Studio** to purchase and equip your livery.
 
-The base paint shows through transparent regions. Fully opaque wraps hide paint changes. The stock template's color and pattern choices are retained. The original exporter supports up to 16 simultaneous published designs and determines vehicle compatibility from your local installation. Some vehicles only support preview and PNG export.
+### Additional features
+
+- Use **Export UV template** to create a wrap in Photoshop, GIMP or another image editor.
+- Import a completed wrap using **+ UV atlas**.
+- Use **Save project** to continue editing a design later.
+- Install up to 16 custom liveries at once.
+
+### Notes
+
+The game's default color and pattern options remain available. Fully opaque wraps cover the base paint, so those color choices may have no visible effect. Not every vehicle supports publication; the editor displays whether a selected model supports it. The current output texture resolution is 2048 × 2048.
 
 ## Storage and removal
 
@@ -67,6 +78,6 @@ See [RELEASING.md](RELEASING.md) in the source repository for release and catalo
 
 ## License
 
-MIT. Original Vinyl Studio by drdredd007 and Vinyl Studio contributors. The PengVIn ABI header and OpenRage reader retain their own copyright and license notices. See LICENSE, ThirdParty.txt, the included SDK header and OpenRage license.
+MIT. Original Vinyl Studio by drdredd007 and Vinyl Studio contributors; PengVIn port by Almyt. The PengVIn ABI header and OpenRage reader retain their own copyright and license notices. See LICENSE, ThirdParty.txt, the included SDK header and OpenRage license. The mount helpers dynamically link the operating system's libfuse (LGPL 2.1); the release includes the libfuse license and source reference.
 
 No game assets, saves, textures, models, personal artwork or generated game archives are distributed. Preview and exports are generated locally from the user's own installation and artwork.

@@ -30,7 +30,7 @@ entry={
     "description":mod["description"],
     "library":mod["library"],
     "upstream":"https://github.com/drdredd007/VinylStudio",
-    "notes":"Close the game and launcher, then run bash \"$HOME/.local/share/PengVIn/mods/vinyl-studio/start.sh\" (or use your custom mods path). Requires Python 3.11+, FUSE 3, ImageMagick and a systemd user session. Activate published liveries in the editor, then purchase through Vice Auto Customs.",
+    "notes":"Close the game and launcher, then run bash \"$HOME/.local/share/PengVIn/mods/vinyl-studio/start.sh\" (or use your custom mods path). Requires Python 3.11+, FUSE 3 (ABI 3 or 4), ImageMagick and a systemd user session. Activate published liveries in the editor, then purchase through Vice Auto Customs.",
     "prebuilt":{"repo":a.repo,"tag":a.tag,"asset":a.archive.name,"sha256":digest,"size":a.archive.stat().st_size},
 }
 a.output.write_text(json.dumps({"schema_version":1,"mods":[entry]},indent=2)+"\n")
