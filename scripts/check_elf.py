@@ -10,6 +10,15 @@ parser.add_argument("root", type=pathlib.Path)
 parser.add_argument("--require-dual-fuse", action="store_true")
 args = parser.parse_args()
 root = args.root
+
+symbols = subprocess.check_output(
+    ["nm", "-D", "--defined-only", str(root/"libvinyl_studio.so")],
+    text=True
+)
+exports = {line.split()[-1] for line in symbols.splitlines() if line.strip()}
+if exports != {"pengvin_mod_entry"}:
+    raise SystemExit(f"Unexpected native exports: {sorted(exports)}")
+print("Native exports OK")
 helpers = [root/"bin/mount-overlay"]
 extra = root/"bin/mount-overlay-fuse4"
 if args.require_dual_fuse or extra.exists():

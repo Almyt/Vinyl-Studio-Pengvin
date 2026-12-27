@@ -1,6 +1,7 @@
 """Generate prebuilt package catalog metadata from a real release archive."""
 import argparse
 import hashlib
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
@@ -20,8 +21,14 @@ if not re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+",a.repo):
     p.error("Provide a GitHub owner/repository")
 with a.archive.open("rb") as f:
     digest=hashlib.file_digest(f,"sha256").hexdigest()
+now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 entry={
     "id":"vinyl-studio",
+    "added":now,
+    "updated":now,
+    "license":"MIT",
+    "requires":[],
+    "hotkeys":"",
     "name":mod["name"],
     "version":mod["version"],
     "author":mod["author"],

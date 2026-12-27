@@ -68,6 +68,30 @@ def publish(d):
             return dict(id=w["id"],generation=fresh.name,message="Verified and activated. Start PengVIn with Vinyl Studio enabled; check Customizable Liveries → Vinyl Studio.")
     finally: guard.release()
 class API(BaseHTTPRequestHandler):
+    timeout = 15
+
+    def read_body(self):
+        if self.headers.get_all("Transfer-Encoding"):
+            raise b.Error("Unsupported Transfer-Encoding")
+
+        lengths = self.headers.get_all("Content-Length", [])
+        if len(lengths) != 1:
+            raise b.Error("Expected exactly one Content-Length")
+
+        value = lengths[0].strip()
+        if not re.fullmatch(r"[0-9]{1,10}", value):
+            raise b.Error("Invalid Content-Length")
+
+        length = int(value)
+        if not 0 < length < 34*1024*1024:
+            raise b.Error("Invalid size")
+
+        body = self.rfile.read(length)
+        if len(body) != length:
+            raise b.Error("Incomplete request body")
+
+        return body
+
     def send(self,body,mime="application/json",status=200):
         if isinstance(body,dict) or isinstance(body,list): body=json.dumps(body).encode()
         self.send_response(status);self.send_header("Content-Type",mime);self.send_header("Content-Length",str(len(body)));self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff");self.send_header("Referrer-Policy","no-referrer");self.send_header("Content-Security-Policy","default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'");self.end_headers();self.wfile.write(body)
@@ -100,9 +124,7 @@ class API(BaseHTTPRequestHandler):
         if self.headers.get("X-Vinyl-Token")!=secret or self.headers.get("Origin")!=f"http://127.0.0.1:{self.server.server_port}": return self.send({"error":"Invalid session"},status=403)
         try:
             if self.path!="/api/publish":raise b.Error("Unknown route")
-            length=int(self.headers.get("Content-Length","0"))
-            if not 0<length<34*1024*1024:raise b.Error("Invalid size")
-            self.send(publish(json.loads(self.rfile.read(length))))
+            self.send(publish(json.loads(self.read_body())))
         except Exception as e: traceback.print_exc();self.send({"error":str(e)},status=400)
 def main():
     ap=argparse.ArgumentParser()

@@ -14,7 +14,7 @@ STAGE=$(mktemp -d "$PWD/package/.stage.XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/bin" "$STAGE/tests"
 install -m 755 upstream/target/release/VinylBridge "$STAGE/bin/VinylBridge"
-g++ -std=c++17 -O2 -fPIC -shared native/mod.cpp -o "$STAGE/libvinyl_studio.so"
+g++ -std=c++17 -O2 -fPIC -fvisibility=hidden -fvisibility-inlines-hidden -shared -Wl,--version-script=native/exports.map native/mod.cpp -o "$STAGE/libvinyl_studio.so"
 g++ -std=c++17 -O2 native/mount.cpp -o "$STAGE/bin/mount-overlay" $(pkg-config --cflags --libs fuse3)
 cp native/mod.toml "$STAGE/"
 cp backend.py deploy.py server.py start.sh uninstall.sh python.sh README.md LICENSE ThirdParty.txt "$STAGE/"
