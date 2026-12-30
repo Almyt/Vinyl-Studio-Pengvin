@@ -21,6 +21,8 @@ cp native/mod.toml native/README.md native/icon.svg native/banner.jpg "$STAGE/"
 cp backend.py deploy.py server.py vinyl_codec.py project_io.py start.sh uninstall.sh python.sh LICENSE ThirdParty.txt "$STAGE/"
 cp upstream/OpenRage-LICENSE.txt "$STAGE/"
 cp native/pengvin_mod.h "$STAGE/"
+# PengVIn shows these pictures on the mod page, sorted by name.
+cp -r native/images "$STAGE/"
 cp -r web "$STAGE/"
 cp tests/__init__.py tests/probe.py "$STAGE/tests/"
 chmod +x "$STAGE/start.sh" "$STAGE/uninstall.sh" "$STAGE/python.sh"

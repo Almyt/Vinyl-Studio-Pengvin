@@ -2,6 +2,9 @@ import { readProject, writeProject, serialize, ranges, preset, supportsFinish, v
 import { fonts, familyCSS, register, installedFaces, fontIssue, captureLettering } from './text.js';
 import { installTools, topSpot, placeLayer } from './tools.js';
 import { Renderer, mesh } from './render.js';
+import { blends, blendGroups, effects, portable, rasterize, visual, coversAtlas } from './effects.js';
+import { installColor } from './color.js';
+import { installGradient, cssFill } from './gradient.js';
 let parts = [],
   catalog = [],
   models = new Map(),
@@ -128,9 +131,12 @@ function serialized() {
     id: ownedId,
     layers,
     parts,
-    description: metadata('description')
+    description: metadata('description'),
+    size: r.m?.size,
+    bake
   });
 }
+const bake = l => r.bakeLayer(l);
 function snapshot() {
   return {
     layers: layers.map(l => ({
@@ -202,7 +208,17 @@ $('center').onclick = () => {
   });
   refresh();
 };
-$('help').onclick = () => alert('W move · Drag a corner grip to scale. Drag just outside a corner or on the round handle to rotate.\nQ pick · R rotate · T scale · Shift snaps to 15°\nArrows nudge · Shift for larger steps · Esc cancels a drag\nRight drag orbits · Middle drag pans · Wheel zooms · F resets\nCtrl + N/O/S/E new, open, save, export · Ctrl + D duplicate · Delete remove · Ctrl + Z/Y undo and redo\nUse the UV view for atlas edits. Click the typeface under Text to browse fonts. Local lettering appears as an image on Windows. Use Follow surface to drag onto paintable panels, or choose Hood, Roof or Trunk.');
+$('help').onclick = () => alert(`V select and move · R rotate · S scale · T add text · B brush · E eraser · I eyedropper
+Brush and eraser: Ctrl + wheel or [ ] changes the size. Shift + [ ] changes the hardness.
+Click artwork to select it, then drag to move. Ctrl + drag moves the selected layer from anywhere.
+Drag a corner to scale. Drag just outside a corner to rotate, with Shift for 15° steps.
+Alt + drag or Ctrl + J makes a copy. If your desktop uses Alt + drag to move windows, use Ctrl + J.
+Ctrl + / locks or unlocks. Ctrl + ] and [ change the layer order, with Shift for front and back.
+Arrows nudge · Shift for larger steps · Esc cancels a drag · Delete removes · Ctrl + Z/Y undo and redo
+Right-click a layer for more. Double-click its name to rename it. Drag it in the list to reorder.
+Right drag orbits · Middle drag or Space + drag pans · Wheel zooms · F resets
+Ctrl + O/S/E open, save, export
+Use the UV view to move atlas layers.`);
 function saveFile(data, name) {
   const a = document.createElement('a');
   a.href = data;
@@ -237,18 +253,420 @@ function add(type, extra = {}) {
     readable: true,
     text: '73',
     ...preset(type, r.view==='3d' && r.basis?.eye[2]>.75?'top':r.view, r.m?.size || [1, 1, 1], extra._image?.width / extra._image?.height),
+    ...(touched && type !== 'image' ? {color: picker.value} : {}),
     ...extra
   };
+  if (item.type !== 'image' && item.type !== 'text' && item.plane !== 'atlas') item.cover = true;
   if (item.plane==='top' && r.m?.paint?.length) {
     // The center may be canvas or glass. Start on a usable top panel.
     const spot=topSpot(r,'roof')||topSpot(r,'hood')||topSpot(r,'trunk');
     if(spot)Object.assign(item,spot);
     else say('No clear top panel found. Choose another projection or check the UV atlas.');
   }
+  if (oneSide && item.plane === 'sides' && r.basis) Object.assign(item, toSide(item, r.basis.eye[0] < 0 ? 'left' : 'right'));
   layers.push(item);
   selected = layers.length - 1;
   refresh();
 }
+// ---- Color panel. It edits the selected shape or text, or the next new one.
+let touched = false, target = null, editing = false, stroke = null, live = false;
+const brush = {size: 60, hard: 70, opacity: 100};
+// target is null for the layer itself, or an effect and its color field.
+// While painting, the picker sets the brush and leaves the layer alone.
+let activeTool = 'w';
+const editsColor = l => activeTool !== 'b' && !!l && !l.locked && (!!target || l.type !== 'image');
+const targetColor = l => target ? l.fx[target[0]][target[1]] : l.fill ? gradient.color() : l.color;
+const inkOf = l => !l.fill ? l.color : ['text', 'ring'].includes(l.type) ? l.fill.stops[0][1] : cssFill(l.fill);
+const paintSwatch = l => $('layers').querySelector('.active .swatch')?.style.setProperty('--ink', inkOf(l));
+const gradient = installGradient($, {
+  get: () => layers[selected]?.fill,
+  begin: () => remember(),
+  put(fill) {
+    const l = layers[selected];
+    l.fill = fill;
+    paintSwatch(l);
+    schedule();
+  },
+  end: () => refresh(),
+  select() { target = null; syncColor(layers[selected]); },
+  say
+});
+$('fillMode').onclick = e => {
+  const kind = e.target.dataset.fill, l = layers[selected];
+  if (!kind || !l || blocked(l) || kind === (l.fill?.kind || 'solid')) return;
+  remember();
+  target = null;
+  if (kind === 'solid') {
+    l.color = l.fill.stops[0][1];
+    delete l.fill;
+  } else if (l.fill) l.fill = {...l.fill, kind};
+  else {
+    gradient.reset();
+    l.fill = {kind, angle: 0, stops: [[0, l.color, 100], [100, l.color.toLowerCase() === '#6b4ce6' ? '#ff5929' : '#6b4ce6', 100]]};
+  }
+  refresh();
+};
+const picker = installColor($, {
+  start() {
+    editing = editsColor(layers[selected]);
+    if (editing) remember();
+  },
+  change(hex) {
+    touched = true;
+    const l = layers[selected];
+    if (!editing || !l) return;
+    if (!target) {
+      if (l.fill) gradient.recolor(hex);else l.color = hex;
+      paintSwatch(l);
+    } else {
+      const [kind, key] = target;
+      l.fx = {...l.fx, [kind]: {...l.fx[kind], [key]: hex}};
+      $('ink-' + kind + '-' + key).style.background = hex;
+    }
+    schedule();
+  },
+  end() {
+    if (editing) refresh();
+    editing = false;
+  }
+});
+function syncColor(l) {
+  if (target && (!l?.fx?.[target[0]] || l.plane === 'atlas')) target = null;
+  const painting = activeTool === 'b', fills = !!l && !painting && !target && l.type !== 'image';
+  $('fillMode').hidden = !fills;
+  $('fillMode').inert = $('gradient').inert = !!l?.locked;
+  for (const b of $('fillMode').children) b.classList.toggle('on', b.dataset.fill === (l?.fill?.kind || 'solid'));
+  $('gradient').hidden = !fills || !l.fill;
+  if (!$('gradient').hidden) gradient.draw();
+  $('colorTarget').textContent = painting ? 'Brush' : target ? effects[target[0]][0] : !l || l.type === 'image' ? '' : l.name;
+  if (l && !painting && (target || l.type !== 'image')) picker.set(targetColor(l));
+}
+function thumb(l) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 56;
+  const s = visual(l).source, side = Math.min(s.width, s.height);
+  c.getContext('2d').drawImage(s, (s.width - side) / 2, (s.height - side) / 2, side, side, 0, 0, 56, 56);
+  return c;
+}
+// ---- Blend mode
+blends.forEach((name, i) => {
+  if (blendGroups.includes(i)) $('blend').append(document.createElement('hr'));
+  $('blend').append(new Option(name, i));
+});
+$('blend').onchange = () => {
+  const l = layers[selected];
+  if (!l || blocked(l)) return;
+  remember();
+  if (+$('blend').value) l.blend = +$('blend').value;else delete l.blend;
+  refresh();
+  if (l.blend && selected === 0) say('Blend modes mix with the layers below. Add a Solid color layer underneath to see the effect.');
+};
+// ---- Layer effects
+for (const [kind, [title, preset, colors, ranges]] of Object.entries(effects)) {
+  const box = document.createElement('div'), head = document.createElement('div'), label = document.createElement('label');
+  const on = document.createElement('input'), rows = document.createElement('div');
+  box.className = 'effect';
+  head.className = 'head';
+  label.className = 'inline';
+  on.type = 'checkbox';
+  on.id = 'on-' + kind;
+  label.append(on, ' ' + title);
+  head.append(label);
+  rows.id = 'rows-' + kind;
+  on.onchange = () => {
+    const l = layers[selected];
+    remember();
+    const {[kind]: old, ...rest} = l.fx || {};
+    l.fx = on.checked ? {...rest, [kind]: {...preset}} : rest;
+    if (!Object.keys(l.fx).length) delete l.fx;
+    target = on.checked && colors.length ? [kind, 'color'] : null;
+    refresh();
+  };
+  colors.forEach((key, i) => {
+    const ink = document.createElement('button');
+    ink.className = 'ink';
+    ink.id = 'ink-' + kind + '-' + key;
+    ink.title = title + (colors.length > 1 ? ' color ' + (i + 1) : ' color');
+    ink.setAttribute('aria-label', ink.title);
+    ink.onclick = () => {
+      target = target?.[0] === kind && target[1] === key ? null : [kind, key];
+      refresh();
+    };
+    head.append(ink);
+  });
+  for (const [key, name, min, max] of ranges) {
+    const row = document.createElement('div'), text = document.createElement('span'), slider = document.createElement('input');
+    const value = document.createElement('output');
+    row.className = 'range';
+    text.textContent = name;
+    Object.assign(slider, {type: 'range', min, max, step: 1, id: kind + '-' + key});
+    slider.setAttribute('aria-label', title + ' ' + name);
+    value.id = slider.id + '-value';
+    let moving = false;
+    slider.oninput = () => {
+      const l = layers[selected];
+      if (!l?.fx?.[kind]) return;
+      if (!moving) remember();
+      moving = true;
+      l.fx = {...l.fx, [kind]: {...l.fx[kind], [key]: +slider.value}};
+      syncEffects(l);
+      schedule();
+    };
+    slider.onchange = () => { moving = false; refresh(); };
+    row.append(text, slider, value);
+    rows.append(row);
+  }
+  box.append(head, rows);
+  $('effects').append(box);
+}
+function syncEffects(l) {
+  $('effectsPanel').hidden = l.plane === 'atlas';
+  // Shapes and text have their own gradient fill in the color panel.
+  $('on-gradient').closest('.effect').hidden = l.type !== 'image' && !l.fx?.gradient;
+  $('effectCount').textContent = l.fx ? Object.keys(l.fx).length : '';
+  for (const [kind, [,, colors, ranges]] of Object.entries(effects)) {
+    const fx = l.fx?.[kind];
+    $('on-' + kind).checked = !!fx;
+    $('rows-' + kind).hidden = !fx;
+    for (const key of colors) {
+      const ink = $('ink-' + kind + '-' + key);
+      ink.hidden = !fx;
+      if (fx) ink.style.background = fx[key];
+      ink.setAttribute('aria-pressed', String(target?.[0] === kind && target[1] === key));
+    }
+    if (fx) for (const [key,, min, max] of ranges) {
+      const slider = $(kind + '-' + key);
+      slider.value = fx[key];
+      slider.style.setProperty('--fill', 100 * (fx[key] - min) / (max - min) + '%');
+      $(slider.id + '-value').textContent = fx[key] + (key === 'angle' ? '°' : key === 'opacity' ? '%' : '');
+    }
+  }
+}
+// ---- One side or both
+let oneSide = false;
+// The three side projections use different axes. Convert so artwork stays put.
+function toSide(l, plane) {
+  if (l.plane === plane) return {};
+  if (l.plane !== 'left' && plane !== 'left') return {plane};
+  const reads = l.readable && (l.type === 'image' || l.type === 'text');
+  return {plane, x: 100 - l.x, angle: -l.angle || 0, flip: reads ? l.flip : !l.flip};
+}
+$('sides').onclick = e => {
+  const side = e.target.dataset.side, l = layers[selected];
+  if (!side || !l || side === l.plane || blocked(l)) return;
+  remember();
+  Object.assign(l, toSide(l, side));
+  oneSide = side !== 'sides';
+  refresh();
+  if (oneSide && r.view !== '3d' && r.view !== side && ['left', 'right'].includes(r.view)) chooseView(side);
+};
+// ---- Brush and eraser
+// ---- Eraser
+function showBrush() {
+  $('brushSize').value = brush.size;
+  $('brushHard').value = brush.hard;
+  $('brushSizeValue').textContent = Math.round(brush.size) + ' px';
+  $('brushHardValue').textContent = Math.round(brush.hard) + '%';
+  $('brushOpacity').value = brush.opacity;
+  $('brushOpacityValue').textContent = brush.opacity + '%';
+}
+$('brushSize').oninput = () => { brush.size = +$('brushSize').value; showBrush(); };
+$('brushHard').oninput = () => { brush.hard = +$('brushHard').value; showBrush(); };
+$('brushOpacity').oninput = () => { brush.opacity = +$('brushOpacity').value; showBrush(); };
+showBrush();
+const paintable = l => coversAtlas(l) && !!l.paint;
+function canPaint() {
+  const l = layers[selected];
+  if (!r?.m) return false;
+  if (paintable(l)) {
+    if (blocked(l)) return false;
+    if (!l.visible) { say('Show ' + l.name + ' before painting.'); return false; }
+  } else if (layers.length >= 80) { say('Maximum 80 layers'); return false; }
+  return true;
+}
+// Paint goes to its own layer, so artwork below is never changed.
+function paintLayer() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 1;
+  let name = 'Paint';
+  for (let i = 2; layers.some(l => l.name === name); i++) name = 'Paint ' + i;
+  layers.splice(selected + 1, 0, {type: 'image', name, plane: 'atlas', x: 50, y: 50, w: 100, h: 100, angle: 0, opacity: 100,
+    color: '#ffffff', visible: true, flip: false, readable: false, text: '', paint: true, _image: c, src: c.toDataURL('image/png')});
+  selected = selected < 0 ? layers.length - 1 : selected + 1;
+}
+function canErase() {
+  const l = layers[selected];
+  if (!l || blocked(l)) return false;
+  if (!l.visible) { say('Show ' + l.name + ' before erasing.'); return false; }
+  if (l.type === 'image') return true;
+  if (!confirm('The eraser works on pictures. Turn "' + l.name + '" into a picture?' + (l.type === 'text' ? ' You won\'t be able to change its text afterwards.' : ' You won\'t be able to change its color afterwards.'))) return false;
+  try {
+    const picture = rasterize({...l, fx: undefined}, r.m.size, bake);
+    if (l.fx) picture.fx = l.fx;
+    if (l.cover) picture.cover = true;
+    remember();
+    layers[selected] = picture;
+    refresh();
+    say(l.name + ' is now a picture. Drag to erase.');
+  } catch (e) { say(e.message); }
+  return false;
+}
+const icons = {
+  locked: 'M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11',
+  unlocked: 'M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 6.8-1.2',
+  shown: 'M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z',
+  hidden: 'M4 4l16 16M9.5 5.8A9.6 9.6 0 0 1 12 5.5c6 0 10 6.5 10 6.5a17 17 0 0 1-3.2 3.8M6 7.8A17 17 0 0 0 2 12s4 6.5 10 6.5a9.500 9.500 0 0 0 4-.9'
+};
+let lastClick = {};
+function choose(ix) {
+  if (ix !== selected) { target = null; gradient.reset(); }
+  selected = ix;
+  refresh();
+}
+function toggleLock(ix) {
+  const l = layers[ix];
+  if (!l) return;
+  remember();
+  if (l.locked) delete l.locked;else l.locked = true;
+  refresh();
+  say((l.locked ? 'Locked ' : 'Unlocked ') + l.name);
+}
+function toggleVisible(ix) {
+  remember();
+  layers[ix].visible = !layers[ix].visible;
+  refresh();
+}
+// Refuse edits that reach a locked layer from a shortcut, button or drag.
+function blocked(l = layers[selected]) {
+  if (l?.locked) say(l.name + ' is locked. Unlock it to make changes.');
+  return !!l?.locked;
+}
+function moveLayer(from, to) {
+  if (from === to || !layers[from] || !layers[to]) return;
+  remember();
+  const current = layers[selected];
+  layers.splice(to, 0, ...layers.splice(from, 1));
+  selected = layers.indexOf(current);
+  refresh();
+}
+function copyLayer(offset = 0) {
+  if (selected < 0) return false;
+  if (layers.length >= 80) { say('Maximum 80 layers'); return false; }
+  remember();
+  const l = {...layers[selected]};
+  delete l.locked;
+  l.x = Math.min(300, l.x + offset);
+  l.y = Math.min(300, l.y + offset);
+  layers.splice(++selected, 0, l);
+  refresh();
+  return true;
+}
+function rowAt(y) {
+  return [...$('layers').children].find(row => {
+    const box = row.getBoundingClientRect();
+    return y >= box.top && y <= box.bottom;
+  });
+}
+function renameLayer(ix) {
+  const l = layers[ix];
+  if (!l || blocked(l)) return;
+  choose(ix);
+  const box = [...$('layers').children].find(row => Number(row.dataset.index) === ix).querySelector('div');
+  const field = document.createElement('input');
+  field.value = l.name;
+  field.maxLength = 80;
+  field.setAttribute('aria-label', 'Layer name');
+  let done = false;
+  const finish = keep => {
+    if (done) return;
+    done = true;
+    const name = field.value.trim();
+    if (keep && name && name !== l.name && layers.includes(l)) {
+      remember();
+      l.name = name;
+    }
+    refresh();
+  };
+  field.onkeydown = e => {
+    e.stopPropagation();
+    if (e.key === 'Enter' || e.key === 'Escape') finish(e.key === 'Enter');
+  };
+  field.onblur = () => finish(true);
+  field.onclick = field.onpointerdown = e => e.stopPropagation();
+  box.replaceChildren(field);
+  field.focus();
+  field.select();
+}
+// Reorder by dragging a row. The list shows the top layer first.
+let lift = null;
+$('layers').addEventListener('pointerdown', e => {
+  const row = e.target.closest('.layer');
+  if (e.button || !row || e.target.closest('button,input')) return;
+  lift = {from: Number(row.dataset.index), y: e.clientY, row, to: null};
+});
+window.addEventListener('pointermove', e => {
+  if (!lift || !lift.moved && Math.abs(e.clientY - lift.y) < 5) return;
+  lift.moved = true;
+  lift.row.classList.add('lifted');
+  for (const row of $('layers').children) row.classList.remove('before', 'after');
+  const rows = [...$('layers').children];
+  const box = $('layers').getBoundingClientRect();
+  const row = rowAt(Math.max(box.top + 4, Math.min(box.bottom - 4, e.clientY))) || lift.row;
+  const to = Number(row.dataset.index);
+  lift.to = to;
+  if (to !== lift.from) row.classList.add(to > lift.from ? 'before' : 'after');
+});
+window.addEventListener('pointerup', () => {
+  const done = lift;
+  lift = null;
+  if (!done?.moved) return;
+  if (done.to === null || done.to === done.from) refresh();else moveLayer(done.from, done.to);
+});
+window.addEventListener('pointercancel', () => { if (lift) { lift = null; refresh(); } });
+$('layers').oncontextmenu = e => {
+  const row = e.target.closest('.layer');
+  if (!row || e.target.matches('input')) return;
+  e.preventDefault();
+  openMenu(Number(row.dataset.index), e.clientX, e.clientY);
+};
+function closeMenu() { $('menu').hidden = true; }
+function openMenu(ix, x, y) {
+  const l = layers[ix];
+  if (!l) return;
+  choose(ix);
+  const top = layers.length - 1;
+  const items = [
+    ['Rename', '', () => renameLayer(ix), l.locked],
+    ['Duplicate', 'Ctrl+J', () => copyLayer(2), top >= 79],
+    null,
+    [l.locked ? 'Unlock' : 'Lock', 'Ctrl+/', () => toggleLock(ix)],
+    [l.visible ? 'Hide' : 'Show', '', () => toggleVisible(ix)],
+    null,
+    ['Bring to front', 'Ctrl+Shift+]', () => moveLayer(ix, top), ix === top],
+    ['Send to back', 'Ctrl+Shift+[', () => moveLayer(ix, 0), ix === 0],
+    null,
+    ['Delete', 'Del', () => $('remove').click(), l.locked]
+  ];
+  $('menu').replaceChildren(...items.map(item => {
+    if (!item) return document.createElement('hr');
+    const [label, keys, action, off] = item, b = document.createElement('button'), hint = document.createElement('kbd');
+    b.setAttribute('role', 'menuitem');
+    b.disabled = !!off;
+    hint.textContent = keys;
+    b.append(label, hint);
+    b.onclick = () => { closeMenu(); action(); };
+    return b;
+  }));
+  $('menu').hidden = false;
+  const box = $('menu').getBoundingClientRect();
+  $('menu').style.left = Math.max(4, Math.min(x, innerWidth - box.width - 4)) + 'px';
+  $('menu').style.top = Math.max(4, Math.min(y, innerHeight - box.height - 4)) + 'px';
+  $('menu').querySelector('button:not(:disabled)').focus({preventScroll: true, focusVisible: false});
+}
+$('menu').oncontextmenu = e => e.preventDefault();
+window.addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) closeMenu(); }, true);
+window.addEventListener('blur', closeMenu);
+window.addEventListener('resize', closeMenu);
 function refresh(dragging=false) {
   if(dragging===true && layers[selected]){
     const l=layers[selected];
@@ -266,33 +684,45 @@ function refresh(dragging=false) {
     el.className = 'layer' + (ix === selected ? ' active' : '');
     let sw = document.createElement('span');
     sw.className = 'swatch '+l.type;
-    sw.style.setProperty('--ink', l.color);
-    if(l.type==='image' && l._image)sw.append(l._image.cloneNode());
+    sw.style.setProperty('--ink', inkOf(l));
+    if(l.type==='image' && l._image)sw.append(thumb(l));
     if(l.type==='text')sw.textContent='Aa';
     let info = document.createElement('div');
     info.textContent = l.name || (l.type === 'text' ? l.text : l.type);
     let small = document.createElement('small');
-    small.textContent = l.plane + ' · ' + l.opacity + '%';
+    small.textContent = [l.plane, l.opacity + '%', l.blend ? blends[l.blend] : ''].filter(Boolean).join(' · ');
     small.dataset.summary=small.textContent;
     info.append(small);
-    let b = document.createElement('button');
-    b.textContent = l.visible ? '●' : '○';
-    b.title = 'Toggle visibility';
-    b.onclick = e => {
-      e.stopPropagation();
-      remember();
-      l.visible = !l.visible;
-      refresh();
+    const button = (icon, label, on, action) => {
+      const b = document.createElement('button');
+      b.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icon+'"/></svg>';
+      b.title = label;
+      b.setAttribute('aria-label', label+' '+l.name);
+      b.setAttribute('aria-pressed', String(on));
+      b.onclick = e => { e.stopPropagation(); action(ix); };
+      return b;
     };
-    el.append(sw, info, b);
-    el.onclick = () => {
-      selected = ix;
-      refresh();
+    el.classList.toggle('locked', !!l.locked);
+    el.classList.toggle('off', !l.visible);
+    const lock = button(l.locked ? icons.locked : icons.unlocked, l.locked ? 'Unlock' : 'Lock', !!l.locked, toggleLock);
+    lock.className = 'padlock';
+    el.append(sw, info, lock, button(l.visible ? icons.shown : icons.hidden, l.visible ? 'Hide' : 'Show', !l.visible, toggleVisible));
+    el.onclick = e => {
+      // The first click rebuilds the list, so dblclick has no stable target.
+      const again = lastClick.layer === l && e.timeStamp - lastClick.time < 450;
+      lastClick = again ? {} : {layer: l, time: e.timeStamp};
+      if (again) renameLayer(ix);else choose(ix);
     };
     $('layers').append(el);
   });
   const l = layers[selected];
   $('props').hidden = !l;
+  $('layerBlend').inert = !l || !!l.locked;
+  $('layerBlend').classList.toggle('idle', !l || !!l.locked);
+  $('blend').value = l?.blend || 0;
+  syncColor(l);
+  $('props').inert = !!l?.locked;
+  $('props').classList.toggle('locked', !!l?.locked);
   $('empty').hidden = !!l;
   if (l) {
     $('fit').hidden = l.type !== 'image';
@@ -310,7 +740,11 @@ function refresh(dragging=false) {
     $('plane').value = l.plane;
     $('content').value = l.text || '';
     $('textField').hidden = l.type !== 'text';
-    $('layerHex').value = $('color').value = l.color;
+    syncEffects(l);
+    $('sides').hidden = !['sides', 'left', 'right'].includes(l.plane);
+    for (const b of $('sides').children) b.classList.toggle('on', b.dataset.side === l.plane);
+    $('coverRow').hidden = !['sides', 'left', 'right'].includes(l.plane);
+    $('cover').checked = !!l.cover;
     $('flip').checked = l.flip;
     $('readable').checked = l.readable;
     syncRanges(l);
@@ -329,6 +763,7 @@ function schedule() {
         const index=Number(row.dataset.index), item=layers[index];
         const missing=fontIssue(item), issue=missing||r?.textIssues?.get(index);
         const info=row.querySelector('small');
+        if(!info)continue; // the name is being edited
         const label=issue?(missing?'Missing · '+fonts[item.font]:'Text error'):info.dataset.summary;
         if(info.textContent!==label)info.textContent=label;
         info.title=issue||'';
@@ -397,9 +832,9 @@ for (const [k, label, min, max] of ranges) {
   unit.className='value';
   unit.append(num,k==='angle'?'°':'%');
   row.append(t, slider, unit);
-  $('ranges').append(row);
+  $(k === 'opacity' ? 'opacityRow' : 'ranges').append(row);
 }
-for (let [id, key] of [['layerName', 'name'], ['plane', 'plane'], ['content', 'text'], ['italic', 'italic'], ['color', 'color'], ['flip', 'flip'], ['readable', 'readable']]) $(id).onchange = () => {
+for (let [id, key] of [['layerName', 'name'], ['plane', 'plane'], ['content', 'text'], ['italic', 'italic'], ['flip', 'flip'], ['readable', 'readable'], ['cover', 'cover']]) $(id).onchange = () => {
   let l = layers[selected];
   if (!l) return;
   if(l.mask && ['text','italic'].includes(key) && l.family && !localFamilies.includes(l.family)){
@@ -420,6 +855,10 @@ for (let [id, key] of [['layerName', 'name'], ['plane', 'plane'], ['content', 't
   if (key === 'plane' && r.m) {
     const ratio = plane => aspectRatio(plane, r.m.size);
     l.h = Math.min(500, Math.max(.1, l.h * ratio($(id).value) / ratio(l.plane)));
+  }
+  if (key === 'plane' && ['sides', 'left', 'right'].includes(l.plane) && ['sides', 'left', 'right'].includes($(id).value)) {
+    oneSide = $(id).value !== 'sides';
+    Object.assign(l, toSide(l, $(id).value));
   }
   l[key] = $(id).type === 'checkbox' ? $(id).checked : $(id).value;
   refresh();
@@ -626,21 +1065,18 @@ $('down').onclick = () => {
     refresh();
   }
 };
-$('duplicate').onclick = () => {
-  if (selected >= 0 && layers.length < 80) {
-    remember();
-    let l = {
-      ...layers[selected]
-    };
-    l.x = Math.min(300, l.x + 2);
-    l.y = Math.min(300, l.y + 2);
-    layers.splice(selected + 1, 0, l);
-    selected++;
-    refresh();
-  }
+$('newLayer').onclick = () => {
+  if (!r?.m) return;
+  if (layers.length >= 80) { say('Maximum 80 layers'); return; }
+  remember();
+  if (selected < 0) selected = layers.length - 1;
+  paintLayer();
+  refresh();
+  say('New layer added. Paint on it with the brush (B).');
 };
+$('duplicate').onclick = () => copyLayer(2);
 $('remove').onclick = () => {
-  if (selected >= 0) {
+  if (selected >= 0 && !blocked()) {
     remember();
     layers.splice(selected, 1);
     selected = Math.min(selected, layers.length - 1);
@@ -694,7 +1130,7 @@ $('samplePart').onclick = () => {
   say('Click a painted surface · Escape to cancel');
 };
 $('partColor').oninput = e => $('partHex').value = e.target.value;
-for (const [field, picker] of [['layerHex', 'color'], ['paintHex', 'paint'], ['partHex', 'partColor']]) {
+for (const [field, picker] of [['paintHex', 'paint'], ['partHex', 'partColor']]) {
   $(field).onchange = () => {
     const hex = $(field).value;
     if (!/^#[a-f0-9]{6}$/i.test(hex)) {
@@ -703,12 +1139,74 @@ for (const [field, picker] of [['layerHex', 'color'], ['paintHex', 'paint'], ['p
     }
     if (picker === 'paint') remember();
     $(picker).value = hex;
-    $(picker).dispatchEvent(new Event(picker === 'color' ? 'change' : 'input'));
+    $(picker).dispatchEvent(new Event('input'));
   };
 }
-const redrawFrame=installTools($, () => r, () => layers[selected], remember, refresh, say, i => {
-  selected = i;
-  refresh();
+const redrawFrame=installTools($, () => r, () => layers[selected], remember, refresh, say, {
+  choose,
+  index: () => selected,
+  blocked,
+  tool: name => { activeTool = name; syncColor(layers[selected]); },
+  copy: () => copyLayer(),
+  menu: openMenu,
+  closeMenu,
+  brush: next => {
+    if (next) {
+      brush.size = Math.max(4, Math.min(400, next.size ?? brush.size));
+      brush.hard = Math.max(0, Math.min(100, next.hard ?? brush.hard));
+      showBrush();
+    }
+    return brush;
+  },
+  canErase,
+  canPaint,
+  stroke: (segment, paint) => {
+    if (!live) {
+      remember();
+      if (paint && !paintable(layers[selected])) {
+        if (selected < 0) selected = layers.length - 1;
+        paintLayer();
+        refresh();
+      }
+      live = true;
+      r.strokeBegin(layers[selected], paint ? picker.value : null, paint ? brush.opacity / 100 : 1);
+    }
+    r.strokeTo({...segment, hard: brush.hard / 100});
+    schedule();
+  },
+  erase: dab => {
+    const l = layers[selected];
+    if (!stroke) {
+      remember();
+      stroke = {hard: Math.round(brush.hard), dabs: []};
+      l.erase = [...(l.erase || []), stroke];
+    }
+    stroke.dabs.push(dab);
+    // The picture changed in place, so upload it again.
+    r.lastSprite = null;
+    schedule();
+  },
+  erased: () => {
+    if (live) {
+      live = false;
+      const l = layers[selected], patch = r.strokeEnd();
+      if (patch && l) l.erase = [...(l.erase || []), {patch}];
+      if (patch?.color) picker.pick(patch.color);
+      refresh();
+    }
+    if (stroke) refresh();
+    stroke = null;
+  },
+  picked: hex => {
+    touched = true;
+    picker.pick(hex);
+    say('Picked ' + hex + (editsColor(layers[selected]) ? '' : ' · New shapes and text will use it'));
+  },
+  lock: () => toggleLock(selected),
+  order: (step, all) => {
+    const to = all ? (step > 0 ? layers.length - 1 : 0) : selected + step;
+    if (selected >= 0) moveLayer(selected, to);
+  }
 });
 function updateFrame(){
   $('zoom').textContent=Math.round(r.zoom*50)+'%';
@@ -771,7 +1269,7 @@ async function projectAction(message, action) {
 $('save').onclick = () => projectAction('Preparing project…', async () => {
   if (!code || !metadata('name').trim()) throw Error('Choose a vehicle and enter a project name');
   const doc = serialized();
-  const result = await writeProject(doc, api, text=>confirm(text));
+  const result = await writeProject(doc, api, text=>confirm(text), portable(layers, r.m.size, bake).extra);
   if (!result) return;
   const url = URL.createObjectURL(result.blob);
   const title = doc.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || 'wrap';
@@ -784,9 +1282,9 @@ $('open').onclick = () => $('projectFile').click();
 async function openFile(f) {
   if (!f || loading || progress.open || dirty && !confirm('Replace the current project?')) return;
   await projectAction('Checking project and loading vehicle…', async () => {
-    const {design:d,format,warning} = await readProject(f, api, all, img);
+    await loadFamilies();
+    const {design:d,format,warning} = await readProject(f, api, all, img, localFamilies);
     if (!(await loadCar(d.code, d.parts))) throw Error($('log').textContent);
-    if(d.layers.some(l=>l.family))await loadFamilies();
     layers = d.layers;
     selected = layers.length - 1;
     setMetadata(d.name, d.description);

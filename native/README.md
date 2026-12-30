@@ -6,15 +6,14 @@
 
 **Design your own car liveries in 3D and drive them in the game.** Start from scratch, edit an existing design or use one made by someone else.
 
-## 1. Install the required software
+## Required software
 
-Do this first. The editor won't work without these free programs.
-
-1. Open the **Terminal** app on your computer.
-2. Find your Linux system below and copy its line.
-3. Paste it with **Ctrl+Shift+V** and press **Enter**.
-4. Type your computer password and press **Enter**. Nothing shows while you type, and that's normal.
-5. If it asks to continue, type **y** and press **Enter**.
+- Python 3.11 or newer
+- Pillow
+- Fontconfig
+- FUSE 3
+- ImageMagick
+- Zenity
 
 **Ubuntu, Linux Mint, Pop!_OS or Debian**
 
@@ -34,23 +33,17 @@ sudo dnf install python3 python3-pillow fontconfig fuse3 imagemagick zenity
 sudo pacman -S python python-pillow fontconfig fuse3 imagemagick zenity
 ```
 
-If you already have some of them, that's fine. Run the line anyway.
+## First start
 
-## 2. Open the editor for the first time
-
-1. Close the game and PengVIn.
-2. Open the **Terminal** app again.
-3. Copy this line, paste it with **Ctrl+Shift+V** and press **Enter**:
+With the game and PengVIn closed, run:
 
 ```
 bash ~/.local/share/PengVIn/mods/vinyl-studio/start.sh
 ```
 
-The editor opens in your web browser. You only need to do this once. Next time, open **Vinyl Studio PengVIn** from your applications menu.
+The editor opens in your web browser. After that, start **Vinyl Studio PengVIn** from your applications menu.
 
 ## Get a design
-
-Choose whichever you like:
 
 - **Make your own:** pick a car, then add images, text and shapes.
 - **Download one:** find a design at [gtavinylstudios.com](https://gtavinylstudios.com), then click the **Open project** icon and choose the `.vinyl` file.
@@ -73,6 +66,21 @@ For fine-tuning, use the UV template: a flat picture of the whole car that you c
 ## Share it
 
 Click **Save** to get your `.vinyl` file, take a few pictures of the car and [upload them to the website](https://gtavinylstudios.com/#upload).
+
+## Notes
+
+- The first start adds a background service (`vinyl-studio-view.service`) that makes your liveries available to the game, and an applications menu entry.
+- Mods that also replace `packs.rpf` can conflict with this one.
+
+## Remove
+
+With the game and PengVIn closed, run this before removing the mod:
+
+```
+bash ~/.local/share/PengVIn/mods/vinyl-studio/uninstall.sh
+```
+
+It removes the service and the menu entry. Your liveries are kept.
 
 ## Need help?
 

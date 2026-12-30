@@ -1,4 +1,5 @@
 import { sprite } from './text.js';
+import { portable, applyExtras } from './effects.js';
 export const ranges = [['x', 'X', -200, 300], ['y', 'Y', -200, 300], ['w', 'Width', .1, 500], ['h', 'Height', .1, 500], ['angle', 'Rotation', -360, 360], ['opacity', 'Opacity', 0, 100]];
 export const shapes = ['rect', 'oval', 'image', 'text', 'slash', 'chevron', 'star', 'ring'];
 const planes = ['sides', 'left', 'right', 'top', 'front', 'rear', 'wrap', 'atlas'];
@@ -75,11 +76,18 @@ export function serialize({
   id,
   layers,
   parts,
-  description
+  description,
+  size,
+  bake
 }) {
-  const rows = layers.map(({
+  const rows = portable(layers, size, bake).rows.map(({
     _image,
     _mask,
+    locked,
+    blend,
+    fx,
+    erase,
+    paint: painted,
     ...l
   }) => {
     if (l.type === 'text' && l.font === undefined && !l.mask) l.mask = sprite(l).toDataURL('image/png');
@@ -144,9 +152,61 @@ export function preset(type, view, size, aspect) {
   };
 }
 
+// Locks, blend modes and text effects travel in an optional ZIP extra field on
+// design.json. Readers that do not know the field skip it, so older editors and
+// the website still open the file.
+const FIELD = [0x56, 0x4c];
+function zipDesign(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), end = bytes.length - 22;
+  if (end < 0 || v.getUint32(end, true) !== 0x06054b50) return null;
+  let at = v.getUint32(end + 16, true);
+  for (let n = v.getUint16(end + 10, true); n > 0 && at + 46 <= end && v.getUint32(at, true) === 0x02014b50; n--) {
+    const name = v.getUint16(at + 28, true), extra = v.getUint16(at + 30, true);
+    if (new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + name)) === 'design.json')
+      return {v, end, at, extra, start: at + 46 + name};
+    at += 46 + name + extra + v.getUint16(at + 32, true);
+  }
+  return null;
+}
+export function readExtras(bytes, count) {
+  const z = zipDesign(bytes);
+  if (!z) return [];
+  for (let i = z.start, stop = Math.min(z.end, z.start + z.extra); i + 4 <= stop;) {
+    const size = z.v.getUint16(i + 2, true), data = i + 4;
+    if (data + size > stop) break;
+    if (bytes[i] === FIELD[0] && bytes[i + 1] === FIELD[1]) {
+      try {
+        const saved = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes.subarray(data, data + size)));
+        if (saved.version === 1 && Array.isArray(saved.layers) && saved.layers.length === count) return saved.layers;
+      } catch { /* An unreadable field never blocks the project itself. */ }
+      return [];
+    }
+    i = data + size;
+  }
+  return [];
+}
+export function writeExtras(bytes, layers) {
+  const z = layers.some(Boolean) && zipDesign(bytes);
+  if (!z) return bytes;
+  const data = new TextEncoder().encode(JSON.stringify({version: 1, layers}));
+  // The whole ZIP directory must stay under 64 KiB for every reader.
+  if (data.length > 45000) throw Error('Too many gradients and layer effects to save. Remove some first.');
+  const field = new Uint8Array(4 + data.length);
+  field.set([...FIELD, data.length & 255, data.length >> 8]);
+  field.set(data, 4);
+  const out = new Uint8Array(bytes.length + field.length), at = z.start + z.extra;
+  out.set(bytes.subarray(0, at));
+  out.set(field, at);
+  out.set(bytes.subarray(at), at + field.length);
+  const v = new DataView(out.buffer), end = z.end + field.length;
+  v.setUint16(z.at + 30, z.extra + field.length, true);
+  v.setUint32(end + 12, z.v.getUint32(z.end + 12, true) + field.length, true);
+  return out;
+}
+
 // Older Linux JSON files are import-only. All new saves use the ZIP worker.
 const MiB = 1024 ** 2;
-export async function readProject(file, api, cars, loadImage) {
+export async function readProject(file, api, cars, loadImage, families = []) {
   if (file.size > 100 * MiB) throw Error('Project exceeds the 100 MiB editor limit.');
   const signature = new Uint8Array(await file.slice(0, 4).arrayBuffer());
   const zip = [80, 75, 3, 4].every((v, i) => signature[i] === v);
@@ -163,16 +223,24 @@ export async function readProject(file, api, cars, loadImage) {
       throw Error('Expected a Vinyl Studio project. Check that the download finished.');
     }
   }
-  return {design:await openDesign(data, cars, loadImage), format:zip?'vinyl':'vinyl-linux', warning};
+  const design = await openDesign(data, cars, loadImage);
+  if (zip) {
+    const saved = readExtras(new Uint8Array(await file.arrayBuffer()), design.layers.length);
+    design.layers = applyExtras(design.layers, saved, families);
+  }
+  return {design, format:zip?'vinyl':'vinyl-linux', warning};
 }
 
-export async function writeProject(doc, api, ask) {
+export async function writeProject(doc, api, ask, extra = []) {
   const json = new Blob([JSON.stringify(doc)], {type:'application/json'});
   if (json.size > 25 * MiB) throw Error('Project data exceeds 25 MiB. Reduce image sizes before saving.');
   const res = await api('project/save', {method:'POST', body:json});
-  const {warning,rasterized} = JSON.parse(res.headers.get('X-Vinyl-Info'));
+  let {warning,rasterized} = JSON.parse(res.headers.get('X-Vinyl-Info'));
   if ((rasterized || doc.id || doc.layers.some(l=>l.src?.startsWith('data:image/webp;'))) &&
       !ask([warning,doc.id?'This file will be detached from your local game library.':'',
         'Save .vinyl?'].filter(Boolean).join('\n'))) return null;
-  return {blob:await res.blob(), format:'vinyl', warning};
+  let blob = await res.blob();
+  if (extra.some(Boolean)) blob = new Blob([writeExtras(new Uint8Array(await blob.arrayBuffer()), extra)]);
+  if (extra.some(e => e?.blend)) warning = ['Blend modes show as Normal in the Windows editor.', warning].filter(Boolean).join(' ');
+  return {blob, format:'vinyl', warning};
 }

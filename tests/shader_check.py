@@ -20,7 +20,7 @@ shaders=dict(re.findall(r"const (\w+)\s*=\s*`(.*?)`;",src.read_text(),re.S))
 create=fn(gl,"glCreateShader",U,U);source=fn(gl,"glShaderSource",None,U,I,C.POINTER(S),IP)
 compile=fn(gl,"glCompileShader",None,U);get=fn(gl,"glGetShaderiv",None,U,U,IP);info=fn(gl,"glGetShaderInfoLog",None,U,I,IP,P)
 createp=fn(gl,"glCreateProgram",U);attach=fn(gl,"glAttachShader",None,U,U);link=fn(gl,"glLinkProgram",None,U)
-for vert,frag in [("vs","bake"),("vs","preview"),("quadvs","quadfs")]:
+for vert,frag in [("vs","bake"),("vs","preview"),("quadvs","quadfs"),("vs","strokefs")]:
     p=createp()
     for name,kind in [(vert,0x8B31),(frag,0x8B30)]:
         sh=create(kind);s=S(shaders[name].encode());source(sh,1,C.byref(s),None);compile(sh);ok=I();get(sh,0x8B81,C.byref(ok))

@@ -1,3 +1,4 @@
+import { layerPoint, coversAtlas } from './effects.js';
 // Orthographic projection axes, in world coordinates per unit of artwork.
 export function axes(layer, renderer) {
   const {
@@ -113,8 +114,9 @@ function insideFrame(frame,x,y){
   const det=cross(b,d), u=cross([x,y],d)/det, v=cross(b,[x,y])/det;
   return u>=0 && u<=1 && v>=0 && v<=1;
 }
-function drawFrame($,frame){
+function drawFrame($,frame,locked){
   $('frame').toggleAttribute('hidden',!frame);
+  $('frame').classList.toggle('locked',!!locked);
   if(!frame)return;
   $('bounds').setAttribute('points',frame.corners.map(p=>p.join(',')).join(' '));
   ['x1','y1','x2','y2'].forEach((key,i)=>$('stem').setAttribute(key,[...frame.stem,...frame.rotate][i]));
@@ -124,9 +126,9 @@ function drawFrame($,frame){
     el.setAttribute('cy',p[1]);
   });
 }
-export function installTools($, renderer, layer, remember, refresh, say, select) {
+export function installTools($, renderer, layer, remember, refresh, say, ops) {
   const c = $('canvas');
-  let tool='w',drag=null,frame=null;
+  let tool='w',drag=null,frame=null,space=false;
   function follow(l,r){
     return $('follow').checked && l?.visible && l.opacity>0 && !['atlas','wrap'].includes(l.plane)
       && r?.view!=='uv' && r?.basis && r.m.paint?.length;
@@ -135,12 +137,17 @@ export function installTools($, renderer, layer, remember, refresh, say, select)
   const rotateIcon=`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none">
     <path d="${arrow}" stroke="#10171d" stroke-width="5"/>
     <path d="${arrow}" stroke="white" stroke-width="2"/></svg>`;
-  const cursors={q:'default',w:'move',r:`url("data:image/svg+xml,${encodeURIComponent(rotateIcon)}") 14 14, crosshair`,t:'nwse-resize'};
+  const cursors={w:'move',r:`url("data:image/svg+xml,${encodeURIComponent(rotateIcon)}") 14 14, crosshair`,t:'nwse-resize',e:'crosshair',b:'crosshair',i:'crosshair',erase:'crosshair'};
   function redraw(){
     const r=renderer();
-    frame=tool==='q'||r?.sampling ? null:frameGeometry(layer(),r);
-    drawFrame($,frame);
-    if(!drag)c.style.cursor=r?.sampling?'crosshair':frame || tool==='w'&&follow(layer(),r)?cursors[tool]:'default';
+    // A full-car texture has no useful outline on the car itself.
+    frame=r?.sampling || layer()?.plane==='atlas'&&r?.view!=='uv' ? null:frameGeometry(layer(),r);
+    drawFrame($,frame,layer()?.locked||'ebi'.includes(tool));
+    const brushing=tool==='e'||tool==='b';
+    $('brushBar').hidden=!brushing;
+    $('brushOpacityRow').hidden=tool!=='b';
+    if(!brushing||space)$('brush').hidden=true;
+    if(!drag)c.style.cursor=r?.sampling?'crosshair':space?'grab':'ebi'.includes(tool)?'crosshair':tool==='w'||!frame||layer().locked?'default':cursors[tool];
   }
   function choose(k) {
     tool = k;
@@ -148,7 +155,8 @@ export function installTools($, renderer, layer, remember, refresh, say, select)
       b.classList.toggle('chosen', b.dataset.tool === tool);
       b.setAttribute('aria-pressed',String(b.dataset.tool===tool));
     }
-    $('gesture').textContent={q:'Click a layer to select',w:'Drag to move',r:'Drag to rotate · Shift snaps',t:'Drag to scale'}[k];
+    ops.tool?.(tool);
+    $('gesture').textContent={w:'Click to select · Drag to move',r:'Drag to rotate · Shift snaps',t:'Drag to scale',e:'Drag to erase · Ctrl + wheel changes the size',b:'Drag to paint · Ctrl + wheel changes the size',i:'Click the car to pick a color'}[k];
     redraw();
   }
   $('tools').onclick = e => {
@@ -160,6 +168,11 @@ export function installTools($, renderer, layer, remember, refresh, say, select)
     if ($('progress').open || $('fontBrowser').open) return;
     if (e.altKey) return;
     if (drag && e.key!=='Escape') return;
+    if (!$('menu').hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); ops.closeMenu(); return; }
+      if (['Enter',' ','Tab'].includes(e.key)) return;
+      ops.closeMenu();
+    }
     const k = e.key.toLowerCase(),
       ctrl = e.ctrlKey || e.metaKey;
     if (e.target.matches('input,textarea,select')) {
@@ -167,16 +180,44 @@ export function installTools($, renderer, layer, remember, refresh, say, select)
       if (!ctrl || !['s', 'e', 'n', 'o'].includes(k)) return;
       e.target.blur();
     }
+    if (k === ' ' && !ctrl) {
+      // Keyboard users still press a focused button with Space.
+      if (e.target.matches('button,summary,a') && e.target.matches(':focus-visible')) return;
+      e.preventDefault();
+      space = true;
+      if (!drag) c.style.cursor = 'grab';
+      return;
+    }
+    if (!ctrl && 'eb'.includes(tool) && ['BracketRight', 'BracketLeft'].includes(e.code)) {
+      e.preventDefault();
+      const up = e.code === 'BracketRight' ? 1 : -1;
+      if (e.shiftKey) ops.brush({hard: ops.brush().hard + 25 * up});
+      else ops.brush({size: ops.brush().size * (up > 0 ? 1.15 : 1 / 1.15)});
+      ring();
+      return;
+    }
+    if (ctrl && k === '/') {
+      e.preventDefault();
+      ops.lock();
+      return;
+    }
+    if (ctrl && ['BracketRight', 'BracketLeft'].includes(e.code)) {
+      e.preventDefault();
+      ops.order(e.code === 'BracketRight' ? 1 : -1, e.shiftKey);
+      return;
+    }
     const id = ctrl ? {
       n: 'new',
       o: 'open',
       s: 'save',
       e: 'export',
       d: 'duplicate',
+      j: 'duplicate',
       z: e.shiftKey ? 'redo' : 'undo',
       y: 'redo'
     }[k] : {
       delete: 'remove',
+      t: 'text',
       f: 'reset',
       f1: 'help'
     }[k];
@@ -186,21 +227,102 @@ export function installTools($, renderer, layer, remember, refresh, say, select)
       return;
     }
     if (ctrl) return;
-    if (['q', 'w', 'r', 't'].includes(k)) choose(k);
+    const key = {v: 'w', w: 'w', q: 'w', r: 'r', s: 't', e: 'e', b: 'b', i: 'i'}[k];
+    if (key) choose(key);
     if (k === 'escape' && renderer()) renderer().sampling = false;
     if (k === 'escape') cancel();
-    if (layer() && tool !== 'q' && k.startsWith('arrow')) {
+    if (layer() && k.startsWith('arrow')) {
       e.preventDefault();
+      if (ops.blocked()) return;
       remember();
       const field = ['arrowup', 'arrowdown'].includes(k) ? 'y' : 'x';
       layer()[field] = clamp(layer()[field] + (e.shiftKey ? 1 : .1) * (['arrowleft', 'arrowup'].includes(k) ? -1 : 1), -200, 300);
       refresh();
     }
   });
+  window.addEventListener('keyup', e => {
+    if (e.key !== ' ' || !space) return;
+    space = false;
+    redraw();
+  });
+  window.addEventListener('blur', () => { space = false; });
+  let pointer=null;
+  function ring(){
+    const on='eb'.includes(tool) && !space && pointer && !renderer()?.sampling;
+    $('brush').hidden=!on;
+    if(!on)return;
+    const {size,hard}=ops.brush();
+    $('brush').style.cssText=`left:${pointer[0]}px;top:${pointer[1]}px;width:${size}px;height:${size}px;--hard:${hard}%`;
+  }
+  c.addEventListener('pointerleave',()=>{ if(!drag){pointer=null;ring();} });
+  // One round dab under the pointer, in the layer's own coordinates.
+  function dab(x,y){
+    const r=renderer(), l=layer(), half=ops.brush().size/2;
+    let hit,radius;
+    if(r.view==='uv'){
+      if(l.plane!=='atlas')return null;
+      const unit=Math.min(c.clientWidth,c.clientHeight);
+      hit={uv:[(x-c.clientWidth/2)/unit+.5,(y-c.clientHeight/2)/unit+.5]};
+      radius=half/unit;
+    }else{
+      hit=screenHit(r,x,y);
+      if(!hit?.paintable)return null;
+      radius=half*2*Math.max(...r.m.size)/(c.clientHeight*r.zoom)*(l.plane==='atlas'?uvDensity(hit):1);
+    }
+    const p=layerPoint(l,hit,r.m.size);
+    if(!p)return null;
+    const d={x:p.x,y:p.y,rx:radius/p.w,ry:radius/p.h};
+    return d.x+d.rx>0&&d.x-d.rx<1&&d.y+d.ry>0&&d.y-d.ry<1?d:null;
+  }
+  // The 3D brush measures on the bodywork, or on the flat map in the UV view.
+  function surfacePoint(x,y){
+    const r=renderer(), half=ops.brush().size/2;
+    if(r.view==='uv'){
+      const unit=Math.min(c.clientWidth,c.clientHeight);
+      return {at:[(x-c.clientWidth/2)/unit+.5,(y-c.clientHeight/2)/unit+.5,0],facing:[0,0,1],radius:half/unit,flat:true};
+    }
+    const hit=screenHit(r,x,y);
+    if(!hit?.paintable)return null;
+    return {at:hit.point.map((n,i)=>n*r.m.size[i]),facing:hit.normal,flat:false,
+      radius:half*2*Math.max(...r.m.size)/(c.clientHeight*r.zoom)};
+  }
+  function strokeTo(x,y){
+    const [px,py]=drag.last||[x,y], size=ops.brush().size;
+    const n=Math.max(1,Math.min(8,Math.ceil(Math.hypot(x-px,y-py)/Math.max(6,size/3))));
+    for(let i=1;i<=n;i++){
+      const now=surfacePoint(px+(x-px)*i/n,py+(y-py)*i/n), before=drag.dab;
+      drag.dab=now;
+      if(!now)continue;
+      const near=before && Math.hypot(...now.at.map((v,k)=>v-before.at[k]))<now.radius*2+Math.hypot(x-px,y-py)/n*now.radius/size*4;
+      ops.stroke({from:near?before.at:now.at,to:now.at,facing:now.facing,radius:now.radius,flat:now.flat},drag.paint);
+      drag.target=layer();
+      drag.changed=true;
+    }
+    drag.last=[x,y];
+  }
+  function eraseTo(x,y){
+    const [px,py]=drag.last||[x,y], size=ops.brush().size;
+    const n=Math.max(1,Math.min(10,Math.ceil(Math.hypot(x-px,y-py)/Math.max(2,size/8))));
+    for(let i=1;i<=n;i++){
+      const d=dab(px+(x-px)*i/n,py+(y-py)*i/n), before=drag.dab;
+      drag.dab=d;
+      if(!d)continue;
+      // Fill quick movements. A far jump means a UV seam, not a line.
+      const gap=before?Math.hypot((d.x-before.x)/d.rx,(d.y-before.y)/d.ry):0;
+      const steps=gap<4?Math.max(1,Math.ceil(gap/.25)):1;
+      for(let s=1;s<=steps;s++)ops.erase(steps===1?d:{...d,x:before.x+(d.x-before.x)*s/steps,y:before.y+(d.y-before.y)*s/steps});
+      drag.changed=true;
+    }
+    drag.last=[x,y];
+  }
+  function pick(x, y) {
+    try { return renderer().pick(x, y); }
+    catch (error) { say(error.message); return -1; }
+  }
   c.oncontextmenu = e => e.preventDefault();
   c.onpointerdown = e => {
-    const r = renderer(),
-      l = layer();
+    const r = renderer();
+    let l = layer();
     if (!r?.m) return;
     if (r.sampling) {
       r.sampling = false;
@@ -216,28 +338,71 @@ export function installTools($, renderer, layer, remember, refresh, say, select)
     }
     if (drag || e.button>2) return;
     redraw();
-    const handle=hitHandle(frame,e.offsetX,e.offsetY);
-    let mode=e.button===1?'pan':e.button===2?'orbit':handle||tool;
-    if(mode==='q'){
-      try {
-        const index=r.pick(e.offsetX,e.offsetY);
-        if(index>=0)select(index);
-      } catch(error) { say(error.message); }
+    const x=e.offsetX, y=e.offsetY;
+    const handle=l?.locked||'ebi'.includes(tool)?null:hitHandle(frame,x,y);
+    let mode=e.button===1||e.button===0&&space?'pan':e.button===2?'orbit':handle||tool;
+    if(mode==='i'){
+      try { ops.picked(r.eyedrop(x,y)); }
+      catch(error) { say(error.message); }
       return;
     }
+    if(mode==='b'){
+      if(!ops.canPaint())return;
+      drag={mode:'erase',paint:true,surface:true,start:[e.clientX,e.clientY],id:e.pointerId,target:layer(),button:0};
+      c.setPointerCapture(e.pointerId);
+      strokeTo(x,y);
+      if(!drag.changed)say('Paint on the painted bodywork.');
+      return;
+    }
+    if(mode==='e'){
+      if(!l){
+        const index=pick(x,y);
+        if(index<0){say('Select a layer to erase.');return;}
+        ops.choose(index);
+        redraw();
+      }
+      if(!ops.canErase())return;
+      drag={mode:'erase',surface:coversAtlas(layer()),start:[e.clientX,e.clientY],id:e.pointerId,target:layer(),button:0};
+      c.setPointerCapture(e.pointerId);
+      (drag.surface?strokeTo:eraseTo)(x,y);
+      if(!drag.changed)say(r.view==='uv'?'Switch to a vehicle view to erase this layer.':'Drag over the selected layer to erase it.');
+      return;
+    }
+    let grabbed=false,empty=false;
+    if(mode==='w' && !e.ctrlKey && !e.metaKey){
+      const index=pick(x,y), own=ops.index();
+      // Transparent areas inside the current selection still belong to it,
+      // unless other artwork lies on top.
+      const inside=frame && l.plane!=='atlas' && !l.locked && insideFrame(frame,x,y);
+      if(index>=0 && index!==own && !(inside && index<own)){
+        ops.choose(index);
+        l=layer();
+        redraw();
+      }else if(index<0 && !inside){
+        empty=true;
+        mode='orbit';
+      }
+      grabbed=!empty;
+      if(grabbed && l.plane==='atlas' && r.view!=='uv'){
+        say('Use the UV view to move '+l.name+'.');
+        mode='orbit';
+      }
+    }
+    if(['w','r','t'].includes(mode) && ops.blocked(l))mode='orbit';
     const tracking=mode==='w'&&follow(l,r);
     if (mode!=='pan' && mode!=='orbit' && !frame && !tracking) {
       if(l?.visible && l.opacity){
-        say(r.view==='uv'?
+        say(l.plane==='atlas'?'Use the UV view to move '+l.name+'.':r.view==='uv'?
           'Switch to a vehicle view to edit projected artwork.':'Turn the car to face the selected projection.');
       }
       mode='orbit';
     }
     const start=[e.clientX,e.clientY];
-    drag={mode,start,id:e.pointerId,az:r.az,el:r.el,pan:[...r.pan]};
+    drag={mode,start,id:e.pointerId,az:r.az,el:r.el,pan:[...r.pan],
+      empty,button:e.button,copy:mode==='w'&&e.altKey};
     if (mode !== 'orbit' && mode !== 'pan') {
       const box=c.getBoundingClientRect();
-      const center=frame && (!tracking || insideFrame(frame,e.offsetX,e.offsetY))
+      const center=frame && (grabbed || !tracking || insideFrame(frame,e.offsetX,e.offsetY))
         ? frame.center : [e.offsetX,e.offsetY];
       Object.assign(drag,{original:{...l},target:l,basis:frame?.basis,
         anchor:[box.left+center[0],box.top+center[1]],center,tracking});
@@ -246,17 +411,27 @@ export function installTools($, renderer, layer, remember, refresh, say, select)
     c.setPointerCapture(e.pointerId);
   };
   c.onpointermove = e => {
+    pointer=[e.offsetX,e.offsetY];
+    ring();
     if (!drag) {
-      const handle=hitHandle(frame,e.offsetX,e.offsetY);
-      if(tool==='w')$('gesture').textContent=handle==='r'?'Rotate · Shift snaps':handle==='t'?'Scale · move outward to rotate':'Drag to move';
-      c.style.cursor=renderer()?.sampling?'crosshair':handle?cursors[handle]:frame || tool==='w'&&follow(layer(),renderer())?cursors[tool]:'default';
+      if('ebi'.includes(tool)){c.style.cursor=space?'grab':'crosshair';return;}
+      const free=!layer()?.locked, handle=free?hitHandle(frame,e.offsetX,e.offsetY):null;
+      const over=free && frame && (tool!=='w' || layer().plane!=='atlas' && insideFrame(frame,e.offsetX,e.offsetY));
+      if(tool==='w')$('gesture').textContent=handle==='r'?'Rotate · Shift snaps':handle==='t'?'Scale · move outward to rotate':'Click to select · Drag to move';
+      c.style.cursor=renderer()?.sampling?'crosshair':space?'grab':handle?cursors[handle]:over?cursors[tool]:'default';
       return;
     }
     if(e.pointerId!==drag.id)return;
+    if(drag.mode==='erase'){
+      if(layer()===drag.target)(drag.surface?strokeTo:eraseTo)(e.offsetX,e.offsetY);
+      return;
+    }
     const r = renderer(),
       dx = e.clientX - drag.start[0],
       dy = e.clientY - drag.start[1];
-    if (!drag.changed && Math.hypot(dx, dy) < 1) return;
+    // A click with a slightly shaky hand must not nudge the artwork.
+    if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+    drag.moved = true;
     if (drag.mode === 'orbit') {
       if (r.view === '3d') {
         r.az = drag.az + dx * .01;
@@ -286,7 +461,12 @@ export function installTools($, renderer, layer, remember, refresh, say, select)
         }else{
           fields=transform(drag.mode, drag.original, drag.start, [e.clientX, e.clientY], drag.anchor, drag.basis, e.shiftKey);
         }
-        if (!drag.changed) remember();
+        if (!drag.changed) {
+          if (drag.copy) {
+            if (!ops.copy()) { drag = null; return; }
+            drag.target = layer();
+          } else remember();
+        }
         drag.changed = true;
         const switched=fields.plane && fields.plane!==layer().plane;
         Object.assign(layer(), fields);
@@ -302,6 +482,7 @@ export function installTools($, renderer, layer, remember, refresh, say, select)
   function cancel(){
     const previous=drag;
     drag=null;
+    if(previous?.mode==='erase')ops.erased();
     if(previous?.changed && layer()===previous.target)$('undo').click();
     if(previous && c.hasPointerCapture(previous.id)) c.releasePointerCapture(previous.id);
     redraw();
@@ -311,19 +492,42 @@ export function installTools($, renderer, layer, remember, refresh, say, select)
   };
   c.onpointerup = e => {
     if(drag?.id!==e.pointerId)return;
+    const last=drag;
     drag=null;
+    if(last.mode==='erase'){
+      ops.erased();
+      redraw();
+      return;
+    }
+    if(!last.moved && last.button===2){
+      const index=pick(e.offsetX,e.offsetY);
+      if(index>=0)ops.menu(index,e.clientX,e.clientY);
+    }else if(!last.moved && last.empty && layer())ops.choose(-1);
     redraw();
   };
   c.addEventListener('wheel', e => {
     e.preventDefault();
     const r = renderer();
     if (!r || drag) return;
+    if (e.ctrlKey && 'eb'.includes(tool)) {
+      ops.brush({size: ops.brush().size * Math.exp(-Math.sign(e.deltaY) * .12)});
+      ring();
+      return;
+    }
     r.zoom = clamp(r.zoom * Math.exp(-e.deltaY * .001), .6, 6);
     r.draw();
   }, {
     passive: false
   });
   return redraw;
+}
+// Texture length per unit of bodywork at a hit, so a brush keeps its size.
+function uvDensity({buf,at}){
+  const v=k=>[0,1,2].map(n=>buf[at+9*k+n]), t=k=>[buf[at+9*k+6],buf[at+9*k+7]];
+  const [a,b,c]=[v(0),v(1),v(2)], [p,q,s]=[t(0),t(1),t(2)];
+  const e=b.map((n,i)=>n-a[i]), f=c.map((n,i)=>n-a[i]);
+  const area=Math.hypot(e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]);
+  return Math.sqrt(Math.abs((q[0]-p[0])*(s[1]-p[1])-(q[1]-p[1])*(s[0]-p[0]))/Math.max(area,1e-12));
 }
 // Orthographic ray through the pointer. Use the same positions, interpolated
 // normals and draw categories as the preview. Trim and glass occlude paint.
@@ -352,7 +556,8 @@ export function surfaceHit(r,u,v,basis) {
       nearest=z;
       const normal=[3,4,5].map(k=>wa*buf[i+k]+wb*buf[i+9+k]+wc*buf[i+18+k]);
       const len=Math.hypot(...normal)||1;
-      hit={paintable,normal:normal.map(n=>n/len),
+      const uv=[6,7].map(k=>wa*buf[i+k]+wb*buf[i+9+k]+wc*buf[i+18+k]);
+      hit={paintable,buf,at:i,uv,normal:normal.map(n=>n/len),
         point:[ox,oy,oz].map((n,k)=>(n+z*eye[k]-min[k])/size[k])};
     }
   }

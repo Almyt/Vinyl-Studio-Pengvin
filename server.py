@@ -173,7 +173,7 @@ class API(BaseHTTPRequestHandler):
         if not self.check():return
         path=urlparse(self.path)
         try:
-            if path.path in ("/","/index.html","/editor.js","/render.js","/project.js","/text.js","/tools.js","/style.css"):
+            if path.path in ("/","/index.html","/editor.js","/render.js","/project.js","/text.js","/tools.js","/effects.js","/gradient.js","/color.js","/style.css"):
                 f=ROOT/"web"/("index.html" if path.path=="/" else path.path[1:])
                 data=f.read_bytes()
                 if f.name=="index.html":data=data.replace(b"__TOKEN__",secret.encode())

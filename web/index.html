@@ -23,7 +23,7 @@
 <input type="color" id="partColor" value="#e7e8de" aria-label="Part color"><input id="partHex" maxlength="7" value="#e7e8de" aria-label="Part color hex">
 <button id="applyPart">Apply</button> <button id="samplePart">Sample paint</button><div id="chosenParts"></div></details><h2>Add layer</h2>
 <div class="add">
-<button id="text" title="Add text and browse fonts"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8V4H20V8 M12 4V20 M8 20H16"/></svg>Text</button>
+<button id="text" title="Add text (T)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8V4H20V8 M12 4V20 M8 20H16"/></svg>Text</button>
 <button id="image" title="Image" aria-label="Image"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4H21V20H3Z M3 16L9 10L14 15L17 12L21 16 M16 8h1"/></svg>Image</button>
 <button id="slash" title="Stripe" aria-label="Stripe"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 21L12 3H20L11 21Z"/></svg>Stripe</button>
 <button id="shapes" aria-expanded="false" aria-controls="shapeList"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 3H13V13H3ZM21 15a6 6 0 1 1-12 0a6 6 0 1 1 12 0"/></svg>Shapes</button></div>
@@ -37,9 +37,10 @@
 <button id="atlas" title="UV atlas" aria-label="UV atlas"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5L9 3L15 5L21 3V19L15 21L9 19L3 21Z M9 3V19 M15 5V21"/></svg>UV atlas</button>
 <button id="base" title="Solid body color" aria-label="Solid body color"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12L13 3L21 11L12 20H8Z M6 2L13 9 M5 12H20 M20 16Q16 21 20 21Q24 21 20 16Z"/></svg>Solid color</button></div>
 <div class="section"><h2>Layers <span id="count"></span></h2>
+<button id="newLayer" title="New layer" aria-label="New layer"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 4H20V20H4ZM12 8V16M8 12H16"/></svg></button>
 <button id="undo" title="Undo" aria-label="Undo"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M9 5L3 11L9 17M3 11H15Q21 11 21 19"/></svg></button>
 <button id="redo" title="Redo" aria-label="Redo"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M15 5L21 11L15 17M21 11H9Q3 11 3 19"/></svg></button></div>
-<div id="layers"></div><div class="layerButtons">
+<div id="layerBlend"><select id="blend" aria-label="Blend mode"></select><div id="opacityRow"></div></div><div id="layers"></div><div class="layerButtons">
 <button id="up" title="Move layer up" aria-label="Move layer up"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 20V4M5 11L12 4L19 11"/></svg></button>
 <button id="down" title="Move layer down" aria-label="Move layer down"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 4V20M5 13L12 20L19 13"/></svg></button>
 <button id="duplicate" title="Duplicate" aria-label="Duplicate"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M9 9H21V21H9ZM5 15H3V3H15V5"/></svg></button>
@@ -53,10 +54,14 @@
 <button data-view="front">Front</button>
 <button data-view="rear">Rear</button>
 <button data-view="uv">UV</button></nav><div class="stage"><div class="tools" id="tools">
-<button data-tool="q" aria-label="Pointer" title="Pointer (Q)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 2L20 13L13 14L10 21Z"/></svg><kbd>Q</kbd></button>
-<button data-tool="w" aria-label="Move" title="Move (W)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2V22M2 12H22M8 6L12 2L16 6M8 18L12 22L16 18M6 8L2 12L6 16M18 8L22 12L18 16"/></svg><kbd>W</kbd></button>
+<button data-tool="w" aria-label="Select and move" title="Select and move (V)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 2L20 13L13 14L10 21Z"/></svg><kbd>V</kbd></button>
 <button data-tool="r" aria-label="Rotate" title="Rotate (R)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 8a8 8 0 1 1-1 7M5 2V8H11"/></svg><kbd>R</kbd></button>
-<button data-tool="t" aria-label="Scale" title="Scale (T)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 3H21V21H3ZM3 12H12V21H3Z"/></svg><kbd>T</kbd></button></div>
+<button data-tool="t" aria-label="Scale" title="Scale (S)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 3H21V21H3ZM3 12H12V21H3Z"/></svg><kbd>S</kbd></button>
+<button data-tool="b" aria-label="Brush" title="Brush (B)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M9.500 13.500L18.500 3.500a1.700 1.700 0 0 1 2.400 2.400L11.500 15.500M9 13.500a3.500 3.500 0 0 1 2.700 3.400C11.700 19.500 9.500 21 3.500 20.500C5.500 19.500 5 18 5.500 16.500A3.600 3.600 0 0 1 9 13.500Z"/></svg><kbd>B</kbd></button>
+<button data-tool="e" aria-label="Eraser" title="Eraser (E)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 20H20M4.500 14.500L13.500 5.500a2 2 0 0 1 2.800 0L19.500 8.700a2 2 0 0 1 0 2.800L11 20H8L4.500 16.800a1.600 1.600 0 0 1 0-2.300ZM9 10L15 16"/></svg><kbd>E</kbd></button>
+<button data-tool="i" aria-label="Eyedropper" title="Eyedropper (I)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20L5 16L13 8L16 11L8 19ZM12 7L17 12M14.500 8.500L17.500 5.500a1.800 1.800 0 0 1 2.600 2.600L17 11"/></svg><kbd>I</kbd></button></div>
+<div id="brushBar" hidden><label>Size<input type="range" id="brushSize" min="4" max="400" step="1"><output id="brushSizeValue"></output></label><label>Hardness<input type="range" id="brushHard" min="0" max="100" step="1"><output id="brushHardValue"></output></label><label id="brushOpacityRow">Opacity<input type="range" id="brushOpacity" min="1" max="100" step="1"><output id="brushOpacityValue"></output></label></div>
+<div id="brush" hidden></div>
 <div id="missing" role="alert" hidden></div><canvas id="canvas"></canvas>
 <svg id="frame" aria-hidden="true" hidden>
 <use href="#bounds" class="underlay"/><polygon id="bounds"/><line id="stem"/>
@@ -71,8 +76,18 @@
 <div class="paintBar"><span>Body paint<small>Preview only</small></span><div id="palette"></div>
 <input type="color" id="paint" value="#788c97" aria-label="Preview body paint"><input id="paintHex" maxlength="7" value="#788c97" aria-label="Paint hex"></div>
 </footer></section>
-<aside class="right"><h2>Layer properties</h2><div id="empty">Add artwork to begin.</div><div id="props" hidden><input id="layerName" maxlength="80" aria-label="Layer name">
+<aside class="right"><h2>Color <span id="colorTarget"></span></h2>
+<div id="fillMode" class="zones" role="group" aria-label="Fill"><button data-fill="solid">Solid</button><button data-fill="linear">Linear</button><button data-fill="radial">Radial</button></div>
+<div id="gradient" hidden><div id="ramp" title="Click to add a color · Drag to move · Delete to remove"><i id="rampColor"></i><div id="stops"></div></div>
+<div class="zones"><button id="stopAdd">Add color</button><button id="stopRemove">Remove</button><button id="stopReverse">Reverse</button></div>
+<div class="range"><span>Position</span><input type="range" id="stopAt" min="0" max="100" step="1" aria-label="Position"><output id="stopAtValue"></output></div><div class="range"><span>Opacity</span><input type="range" id="stopOpacity" min="0" max="100" step="1" aria-label="Opacity"><output id="stopOpacityValue"></output></div><div class="range"><span>Angle</span><input type="range" id="fillAngle" min="-180" max="180" step="1" aria-label="Angle"><output id="fillAngleValue"></output></div></div>
+<div id="picker"><div id="sv" tabindex="0" aria-label="Saturation and brightness"><i id="svDot"></i></div><div id="hue" tabindex="0" aria-label="Hue"><i id="hueDot"></i></div></div>
+<div id="hexRow"><span id="current"></span><input id="hex" maxlength="7" aria-label="Color hex" spellcheck="false"></div>
+<div id="swatches" class="chips" aria-label="Palette"></div>
+<div class="typeLabel">Recent</div><div id="recent" class="chips" aria-label="Recent colors"></div>
+<h2>Layer properties</h2><div id="empty">Add artwork to begin.</div><div id="props" hidden><input id="layerName" maxlength="80" aria-label="Layer name">
 <label>Projection<select id="plane"><option value="sides">Both sides</option><option value="left">Left side</option><option value="right">Right side</option><option value="top">Top · hood, roof, trunk</option><option value="front">Front</option><option value="rear">Rear</option><option value="wrap">Across body</option><option value="atlas">UV atlas</option></select></label>
+<div id="sides" class="zones" role="group" aria-label="Vehicle sides"><button data-side="left">Left</button><button data-side="sides">Both</button><button data-side="right">Right</button></div>
 <div id="placement">
 <label class="inline" title="Follow the visible paintable panel while moving. Turn off to keep the current projection."><input type="checkbox" id="follow" checked> Follow surface</label>
 <div class="zones" aria-label="Move selected layer to top panel">
@@ -92,13 +107,13 @@
 <button id="keepText" class="wide" title="Render a transparent image so Windows sees this exact lettering">Keep appearance in Windows</button></div>
 <p id="fontInfo" class="hint"></p></div>
 <button id="fit" class="wide">Fit to UV atlas</button>
-<label class="colorRow">Color<input type="color" id="color"><input id="layerHex" maxlength="7" aria-label="Layer color hex"></label>
 <div class="section"><h2>Position and size</h2>
 <button id="center"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-16 0a8 8 0 1 1 16 0M12 1V7M12 17V23M1 12H7M17 12H23"/></svg>Center</button></div>
 <div id="ranges"></div>
 <label class="inline"><input type="checkbox" id="lock"> Lock aspect ratio</label>
+<label class="inline" id="coverRow" title="Also cover body parts that curve away from the side"><input type="checkbox" id="cover"> Wrap over edges</label>
 <label class="inline"><input type="checkbox" id="flip"> Flip artwork</label>
-<label class="inline"><input type="checkbox" id="readable"> Readable on both sides</label></div><div class="publishInfo"><h2>Game library</h2><p id="integration"></p>
+<label class="inline"><input type="checkbox" id="readable"> Readable on both sides</label><details id="effectsPanel"><summary>Layer effects <span id="effectCount"></span></summary><div id="effects"></div></details></div><div class="publishInfo"><h2>Game library</h2><p id="integration"></p>
 <label id="libraryChoice">When adding to the game<select id="replace"><option value="">Add new wrap</option></select></label><p id="libraryHint" class="hint">Add a new wrap or replace one already in your game library. Saving a project never changes the game.</p></div></aside></main>
 
 <dialog id="fontBrowser" aria-labelledby="fontHeading">
@@ -110,4 +125,4 @@
 <div id="fontList"></div>
   <p class="hint" id="fontStatus" role="status"></p>
 </dialog>
-<dialog id="progress" aria-live="polite"></dialog><div class="bottom"><span id="log" role="status">Ready</span><span>2048 × 2048 RGBA · .vinyl</span></div><input id="file" multiple type="file" accept="image/png,image/jpeg,image/webp" hidden><input id="projectFile" type="file" accept=".vinyl,.vinyl-linux,.json" hidden><script type="module" src="/editor.js"></script></body></html>
+<div id="menu" role="menu" hidden></div><dialog id="progress" aria-live="polite"></dialog><div class="bottom"><span id="log" role="status">Ready</span><span>2048 × 2048 RGBA · .vinyl</span></div><input id="file" multiple type="file" accept="image/png,image/jpeg,image/webp" hidden><input id="projectFile" type="file" accept=".vinyl,.vinyl-linux,.json" hidden><script type="module" src="/editor.js"></script></body></html>

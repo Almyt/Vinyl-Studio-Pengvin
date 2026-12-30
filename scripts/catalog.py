@@ -41,7 +41,7 @@ entry={
     "library":mod["library"],
     "icon":(root/"native/icon.svg").read_text(),
     "upstream":"https://github.com/drdredd007/VinylStudio",
-    "notes":"Close the title and launcher, then run bash \"$HOME/.local/share/PengVIn/mods/vinyl-studio/start.sh\" (or use your custom mods path). Requires Python 3.11+, FUSE 3 (ABI 3 or 4), ImageMagick and a systemd user session. Install Pillow for .vinyl projects and Fontconfig for local fonts. Older .vinyl-linux projects open for import. Use Move to scale on corner grips or rotate just outside them. Open Feedback in the editor to suggest a feature.",
+    "notes":"Close the title and launcher, then run bash \"$HOME/.local/share/PengVIn/mods/vinyl-studio/start.sh\" (or use your custom mods path). Requires Python 3.11+, FUSE 3 (ABI 3 or 4), ImageMagick and a systemd user session. Install Pillow for .vinyl projects and Fontconfig for local fonts. First run creates a user service (vinyl-studio-view.service) and a desktop entry. Run uninstall.sh from the mod folder before removing the mod. Can conflict with other mods that overlay packs.rpf.",
     "prebuilt":{"repo":a.repo,"tag":a.tag,"asset":a.archive.name,"sha256":digest,"size":a.archive.stat().st_size},
 }
 if a.gallery_origin:

@@ -1,5 +1,5 @@
 name = "Vinyl Studio PengVIn"
-version = "0.3.0"
+version = "0.4.0"
 abi = "1.8"
 author = "Almyt (PengVIn port), drdredd007 (original author)"
 description = "Design custom vehicle liveries in a local 3D editor and add them to the title. Share and download liveries at https://gtavinylstudios.com."

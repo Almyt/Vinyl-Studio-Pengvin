@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {readProject, writeProject, serialize, shapes} from '../web/project.js';
 import {placeLayer} from '../web/tools.js';
 import {sprite, installedFaces} from '../web/text.js';
+import {portable, applyExtras} from '../web/effects.js';
 
 const cars=[{code:'comet7'},{code:'dominator7'}];
 const loadImage=async()=>({width:8,height:8});
@@ -87,3 +88,47 @@ assert.deepEqual([decal.plane,decal.y,decal.opacity,decal.angle],['top',16,80,15
 const resaved=await writeProject(serialize(restored),api,()=>true);
 assert.deepEqual(serialize((await open(resaved.blob)).design),serialize(restored));
 console.log('PASS portable text, typeface, italic, placement and repeated .vinyl save');
+
+// Editing extras survive save and reopen, and stay invisible to other readers.
+{
+  const shape=n=>({type:'rect',name:'Layer '+n,plane:'left',x:50,y:50,w:20,h:20,angle:0,opacity:100,
+    color:'#ffffff',visible:true,flip:false,readable:true,text:''});
+  for(const [count,extra] of [[1,{0:{locked:true}}],[9,{0:{locked:true,blend:2},8:{blend:22}}],[80,{3:{locked:true},79:{blend:1}}],[3,{}]]){
+    const layers=Array.from({length:count},(_,i)=>({...shape(i),...extra[i]}));
+    const doc=serialize({code:'comet7',name:'Extras',paint:'#788c97',id:'',layers,parts:[],description:''});
+    assert.ok(doc.layers.every(l=>!('locked' in l)&&!('blend' in l)));
+    const saved=await writeProject(doc,api,()=>true,portable(layers).extra);
+    const {design}=await open(saved.blob);
+    assert.deepEqual(design.layers,layers);
+    if(process.env.VINYL_LOCK_CASE && count===9)
+      fs.writeFileSync(process.env.VINYL_LOCK_CASE,Buffer.from(await saved.blob.arrayBuffer()),{mode:0o600});
+  }
+  const image={...shape(0),type:'image',src:'x',_image:{},text:'Hi'}, stroke={size:8,color:'#112233',opacity:100};
+  const saved={type:'text',w:10,h:5,readable:true,italic:false,family:'',fx:{stroke}};
+  const apply=(e,...more)=>applyExtras([image,...more],[e,...more.map(()=>({original:1}))],[]);
+  assert.deepEqual(apply({effects:saved})[0].fx,{stroke});
+  assert.equal(apply({effects:saved})[0].type,'text');
+  assert.equal(apply({effects:{...saved,type:'star'}})[0].type,'star');
+  const hidden={...image,src:'original',visible:false};
+  const merged=apply({effects:{...saved,type:'image'}},hidden);
+  assert.deepEqual([merged.length,merged[0].src,merged[0].visible],[1,'original',true]);
+  for(const bad of [{...saved,family:'Absent'},{...saved,fx:{stroke:{...stroke,size:999}}},{...saved,fx:{stroke:{...stroke,color:'red'}}},
+    {...saved,fx:{constructor:{}}},{...saved,fx:{}},{...saved,font:0,family:undefined},{...saved,type:'image'},{...saved,w:null}])
+    assert.deepEqual(apply({effects:bad}),[image]);
+  assert.deepEqual(apply({blend:99,lock:0,effects:7}),[image]);
+  const fill={kind:'linear',angle:30,stops:[[0,'#112233',100],[40,'#ffffff',0],[100,'#445566',50]]};
+  const box={type:'rect',w:20,h:20,readable:true,fill};
+  assert.deepEqual(apply({effects:box})[0].fill,fill);
+  assert.equal(apply({effects:box})[0].type,'rect');
+  for(const bad of [{...fill,kind:'x'},{...fill,angle:null},{...fill,stops:fill.stops.slice(0,1)},{...fill,stops:[...fill.stops].reverse()},
+    {...fill,stops:[[0,'red',100],[1,'#ffffff',100]]},{...fill,stops:Array(65).fill([0,'#ffffff',100])}])
+    assert.deepEqual(apply({effects:{...box,fill:bad}}),[image]);
+  const atlas={...image,plane:'atlas'};
+  assert.deepEqual(applyExtras([atlas],[{effects:box}],[]),[atlas]);
+  assert.equal(applyExtras([atlas],[{effects:{...box,x:50,y:50,angle:0,flip:false}}],[])[0].type,'rect');
+  const wrapped=portable([{...shape(0),plane:'sides',cover:true}]);
+  assert.equal(wrapped.rows[0].plane,'wrap');
+  assert.ok(!('cover' in wrapped.rows[0]));
+  assert.equal(applyExtras(wrapped.rows,wrapped.extra,[])[0].plane,'sides');
+  console.log('PASS layer extras round trip and rejected values');
+}

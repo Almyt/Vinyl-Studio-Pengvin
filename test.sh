@@ -8,7 +8,7 @@ bash python.sh -m compileall -q backend.py deploy.py server.py scripts tests
 if command -v node >/dev/null; then
     node --input-type=module --check < web/editor.js
     node --input-type=module --check < web/render.js
-    node --input-type=module --check < web/text.js
+    for f in text project tools effects color gradient; do node --input-type=module --check < web/$f.js; done
     if [[ $(node -p "parseInt(process.versions.node)") -ge 22 ]]; then node --experimental-default-type=module tests/editor.mjs; node --experimental-default-type=module tests/surface.mjs; node --experimental-default-type=module tests/interchange.mjs; fi
 fi
 g++ -std=c++17 -O2 native/mod.cpp tests/native_test.cpp -o "$TMP/native-test"
