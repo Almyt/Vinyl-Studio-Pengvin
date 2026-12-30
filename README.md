@@ -118,7 +118,7 @@ bash build.sh
 bash install.sh
 ```
 
-The finished package is placed in `package/vinyl-studio`. The exporter is based on Vinyl Studio v1.3.2. See [RELEASING.md](RELEASING.md) for how releases are made.
+The finished package is placed in `package/vinyl-studio`. The exporter is based on Vinyl Studio v1.3.2.
 
 ## Credits and license
 
