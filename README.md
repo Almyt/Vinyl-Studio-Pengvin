@@ -1,10 +1,10 @@
 <p align="center">
-  <a href="https://gtavinylstudios.com"><img src="native/banner.jpg" alt="GTAVInylStudios: find a livery or share your own at gtavinylstudios.com" width="100%"></a>
+  <a href="https://gtavinylstudios.com"><img src="native/banner.jpg" alt="Find a livery or share your own on our website" width="100%"></a>
 </p>
 
 # Vinyl Studio PengVIn
 
-**A 3D livery editor for GTA VI on Linux.** Design a livery on your own car, use it in the game and share it if you like.
+**A 3D car livery editor for Linux and PengVIn.** Design a livery on your own car, use it in the game and share it if you like.
 
 ### [Browse and share liveries at gtavinylstudios.com](https://gtavinylstudios.com)
 

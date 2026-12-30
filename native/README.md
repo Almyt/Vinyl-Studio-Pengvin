@@ -1,6 +1,6 @@
 # Vinyl Studio PengVIn
 
-![GTAVInylStudios: find a livery or share your own at gtavinylstudios.com](banner.jpg)
+![Find a livery or share your own on our website](banner.jpg)
 
 ### [Visit gtavinylstudios.com](https://gtavinylstudios.com)
 
