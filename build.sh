@@ -16,8 +16,9 @@ mkdir -p "$STAGE/bin" "$STAGE/tests"
 install -m 755 upstream/target/release/VinylBridge "$STAGE/bin/VinylBridge"
 g++ -std=c++17 -O2 -fPIC -fvisibility=hidden -fvisibility-inlines-hidden -shared -Wl,--version-script=native/exports.map native/mod.cpp -o "$STAGE/libvinyl_studio.so"
 g++ -std=c++17 -O2 native/mount.cpp -o "$STAGE/bin/mount-overlay" $(pkg-config --cflags --libs fuse3)
-cp native/mod.toml "$STAGE/"
-cp backend.py deploy.py server.py start.sh uninstall.sh python.sh README.md LICENSE ThirdParty.txt "$STAGE/"
+# PengVIn shows this README and icon on its Mods page. The root README is for GitHub.
+cp native/mod.toml native/README.md native/icon.svg native/banner.jpg "$STAGE/"
+cp backend.py deploy.py server.py vinyl_codec.py project_io.py start.sh uninstall.sh python.sh LICENSE ThirdParty.txt "$STAGE/"
 cp upstream/OpenRage-LICENSE.txt "$STAGE/"
 cp native/pengvin_mod.h "$STAGE/"
 cp -r web "$STAGE/"

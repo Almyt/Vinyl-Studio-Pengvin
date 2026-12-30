@@ -18,6 +18,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
+          python3 -m pip install "Pillow>=12.1.1,<13"
           sudo apt-get install -y build-essential pkg-config libfuse3-dev meson ninja-build libegl1 libegl-mesa0 libgl1-mesa-dri libgles2 imagemagick
           rustup update stable
           rustup default stable
@@ -62,4 +63,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           python3 -c 'import json,os; d=json.load(open("dist/catalog.json")); assert d["mods"][0]["prebuilt"]["tag"] == os.environ["GITHUB_REF_NAME"]'
-          gh release create "$GITHUB_REF_NAME" dist/* --title "Vinyl Studio Pengvin $GITHUB_REF_NAME" --prerelease --verify-tag --notes "Linux x86-64 PengVIn port of Vinyl Studio. This prerelease provides the native mod, local editor, checksum and Mod Browser catalog. Test on a separate save before regular use."
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Vinyl Studio PengVIn $GITHUB_REF_NAME" --prerelease --verify-tag --notes "Linux x86-64 PengVIn port of Vinyl Studio. This prerelease provides the native mod, local editor, checksum and Mod Browser catalog. Test on a separate save before regular use."

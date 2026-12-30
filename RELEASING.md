@@ -6,10 +6,12 @@ Release packages include both the FUSE ABI 3 and ABI 4 mount helpers. CI builds 
 
 The release tag must match the version in `native/mod.toml`, with a leading `v`. The GitHub Actions workflow publishes the package, SHA-256 checksum and a ready-to-use `catalog.json` as release assets. Release tags are immutable.
 
-After the release has been built:
+Keep the local 1.3.2-pengvin.3 archive and generated catalog private until publication approval. The stable package uses the approved RC5 runtime including the ABI-compatible .2 binaries. It has no downloadable public asset. Verify the clean build, both FUSE runtimes and native editor results before a separate release decision. Include the vendored vinyl_codec.py and project_io.py. Check Pillow availability under the launcher interpreter. The catalog generator accepts an optional approved HTTPS origin via `--gallery-origin` and puts the board URL in notes.
+
+Only after an approved public release, from a clean branch with a backed-up catalog, substitute the actual tag in the following commands.
 
 ```bash
-gh release download v1.3.2-pengvin.2 --pattern catalog.json --clobber
+gh release download "${APPROVED_TAG:?Set the approved tag first}" --pattern catalog.json --clobber
 git add catalog.json
 git commit -m "Publish PengVIn mod catalog"
 git push
@@ -28,4 +30,4 @@ For inclusion in the default community catalog, follow the current [PengVIn comm
 - Update the package via the browser and verify the existing user library remains intact.
 - Test at least one current Fedora or Arch system as well as an Ubuntu/Debian system before claiming distribution compatibility.
 
-The Linux port is a prerelease until these checks have been completed.
+Track outstanding clean-build and distribution checks separately from local approval.

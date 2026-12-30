@@ -52,6 +52,27 @@ class Publication(unittest.TestCase):
         data=b"\x89PNG\r\n\x1a\n"+bytes(8)+bytes.fromhex("0000080000000800")+last
         return dict(code=code,name=name,id=identity,png=base64.b64encode(data).decode())
 
+    def test_part_capabilities(self):
+        part=dict(id="splitter_01",group="splitter",finish="Livery",color="#112233")
+        stock=dict(part,finish="Stock")
+        item=dict(id=part["id"],group=part["group"],canExport=True,canProject=True,paintMethod="atlas")
+        with patch.object(server,"part_catalog",return_value=[item]):
+            self.assertEqual(server.coatings("car1",[part]),[part])
+            self.assertEqual(server.coatings("car1",[stock]),[])
+            for bad in ([part,part],[dict(part,group="a")],[dict(part,nativeVerified=True)]):
+                with self.assertRaises(b.Error):
+                    server.coatings("car1",bad)
+            item.update(canProject=False,paintMethod="material")
+            with self.assertRaises(b.Error):
+                server.coatings("car1",[part])
+            self.assertEqual(len(server.coatings("car1",[dict(part,finish="Solid")])),1)
+
+    def test_preview_mode(self):
+        with patch.object(server,'preview_only',True):
+            self.assertFalse(server.status()['native'])
+            with self.assertRaises(b.Error):
+                server.publish(self.payload("No writes"))
+
     def test_empty_add_second_and_replace(self):
         self.assertTrue(server.status()["ready"])
         self.assertEqual(server.status()["works"],[])
