@@ -36,7 +36,7 @@ entry={
     "version":mod["version"],
     "author":mod["author"],
     "category":"Vehicles",
-    "summary":"Shared .vinyl projects, a Linux font browser and interactive vehicle livery tools.",
+    "summary":"Design car liveries in 3D, use them in the title and share them online.",
     "description":mod["description"],
     "library":mod["library"],
     "icon":(root/"native/icon.svg").read_text(),

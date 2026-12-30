@@ -8,7 +8,7 @@
 
 ### [Browse and share liveries at gtavinylstudios.com](https://gtavinylstudios.com)
 
-This is a PengVIn port by Almyt of [Vinyl Studio](https://github.com/drdredd007/VinylStudio), the original Windows editor by drdredd007 and contributors. On Windows, use the original.
+This is [Vinyl Studio](https://github.com/drdredd007/VinylStudio) ported to Linux for PengVIn. The original Windows editor is by drdredd007 and contributors. On Windows, use the original.
 
 [Install](#install) · [How to use](#how-to-use) · [Controls](#controls) · [Help](#help) · [Build from source](#build-from-source)
 
@@ -122,6 +122,6 @@ The finished package is placed in `package/vinyl-studio`. The exporter is based 
 
 ## Credits and license
 
-MIT. Original Vinyl Studio by drdredd007 and contributors. PengVIn port by Almyt. Other included code keeps its own license: see [LICENSE](LICENSE), [ThirdParty.txt](ThirdParty.txt) and the [OpenRage license](upstream/OpenRage-LICENSE.txt). The mount helpers use your system's libfuse (LGPL 2.1).
+MIT. Original Vinyl Studio by drdredd007 and contributors. Ported to Linux for PengVIn. Other included code keeps its own license: see [LICENSE](LICENSE), [ThirdParty.txt](ThirdParty.txt) and the [OpenRage license](upstream/OpenRage-LICENSE.txt). The mount helpers use your system's libfuse (LGPL 2.1).
 
 No game files are included. Everything is made on your computer from your own game and artwork.

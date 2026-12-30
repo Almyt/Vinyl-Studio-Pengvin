@@ -49,4 +49,4 @@ Click **Save** to get your `.vinyl` file, take a few pictures of the car and [up
 - [Ask a question or suggest a feature](https://gtavinylstudios.com/#feedback)
 - [Required software, source code and technical details](https://github.com/Almyt/Vinyl-Studio-Pengvin)
 
-Original Vinyl Studio by drdredd007 and contributors. PengVIn port by Almyt.
+Original Vinyl Studio by drdredd007 and contributors. Ported to Linux for PengVIn.
