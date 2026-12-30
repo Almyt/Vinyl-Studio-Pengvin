@@ -23,15 +23,14 @@ The editor opens in your web browser. You only need to do this once. Next time, 
 Choose whichever you like:
 
 - **Make your own:** pick a car, then add images, text and shapes.
-- **Edit one you have:** click the **Open project** icon and choose a `.vinyl` file.
-- **Download one:** find a design at [gtavinylstudios.com](https://gtavinylstudios.com) and open it the same way.
+- **Download one:** find a design at [gtavinylstudios.com](https://gtavinylstudios.com), then click the **Open project** icon and choose the `.vinyl` file.
 
-## Best results: paint the UV atlas
+## Fine-tuning
 
-The UV atlas is a flat picture of the whole car, like an unfolded paper model.
+For fine-tuning, use the UV template: a flat picture of the whole car that you can paint yourself or with AI help.
 
 1. Pick your car and click **Export UV template**.
-2. Paint over it in an image editor such as GIMP, Krita or Photoshop, or with help from an AI image tool. Keep the picture square and every car part in the same place.
+2. Paint over it in an image editor such as GIMP, Krita or Photoshop, or use an AI image tool. Keep the picture square and every car part in the same place.
 3. Save it as a PNG, click **UV atlas** in the editor and choose your picture.
 4. Turn the car around in 3D and check the edges.
 
@@ -41,7 +40,7 @@ The UV atlas is a flat picture of the whole car, like an unfolded paper model.
 2. Turn this mod on in PengVIn and start the game.
 3. Drive the same car model to **Vice Auto Customs**, then open **Appearance → Customizable Liveries → Vinyl Studio**.
 
-## Share it (optional)
+## Share it
 
 Click **Save** to get your `.vinyl` file, take a few pictures of the car and [upload them to the website](https://gtavinylstudios.com/#upload).
 

@@ -2,13 +2,13 @@
   <a href="https://gtavinylstudios.com"><img src="native/banner.jpg" alt="GTAVInylStudios: find a livery or share your own at gtavinylstudios.com" width="100%"></a>
 </p>
 
-# GTAVInylStudios
+# Vinyl Studio PengVIn
 
 **A 3D livery editor for GTA VI on Linux.** Design a livery on your own car, use it in the game and share it if you like.
 
 ### [Browse and share liveries at gtavinylstudios.com](https://gtavinylstudios.com)
 
-In PengVIn and on GTAHub this mod is called **Vinyl Studio PengVIn**. It is a Linux port by Almyt of [Vinyl Studio](https://github.com/drdredd007/VinylStudio), the original Windows editor by drdredd007 and contributors. On Windows, use the original.
+This is a Linux port by Almyt of [Vinyl Studio](https://github.com/drdredd007/VinylStudio), the original Windows editor by drdredd007 and contributors. On Windows, use the original.
 
 [Install](#install) · [How to use](#how-to-use) · [Controls](#controls) · [Help](#help) · [Build from source](#build-from-source)
 
@@ -55,15 +55,14 @@ If you moved your PengVIn mods folder, run `vinyl-studio/start.sh` from there in
 ### Get a design
 
 - **Make your own:** pick a car, then add images, text and shapes.
-- **Edit one you have:** click the **Open project** icon and choose a `.vinyl` file.
-- **Download one:** find a design at [gtavinylstudios.com](https://gtavinylstudios.com) and open it the same way.
+- **Download one:** find a design at [gtavinylstudios.com](https://gtavinylstudios.com), then click the **Open project** icon and choose the `.vinyl` file.
 
-### Best results: paint the UV atlas
+### Fine-tuning
 
-The UV atlas is a flat picture of the whole car, like an unfolded paper model.
+For fine-tuning, use the UV template: a flat picture of the whole car that you can paint yourself or with AI help.
 
 1. Pick your car and click **Export UV template**.
-2. Paint over it in an image editor such as GIMP, Krita or Photoshop, or with help from an AI image tool. Keep the picture square and every car part in the same place.
+2. Paint over it in an image editor such as GIMP, Krita or Photoshop, or use an AI image tool. Keep the picture square and every car part in the same place.
 3. Save it as a PNG, click **UV atlas** in the editor and choose your picture.
 4. Turn the car around in 3D and check the edges.
 
@@ -75,7 +74,7 @@ The UV atlas is a flat picture of the whole car, like an unfolded paper model.
 
 Some cars don't support custom liveries. For those, the editor shows **PNG export only** under the car's name.
 
-### Share it (optional)
+### Share it
 
 Click **Save** to get your `.vinyl` file, take a few pictures of the car and [upload them to the website](https://gtavinylstudios.com/#upload). The **PNG** button only exports a flat texture.
 
