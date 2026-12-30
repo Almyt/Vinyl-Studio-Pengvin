@@ -4,11 +4,11 @@
 
 # Vinyl Studio PengVIn
 
-**A 3D car livery editor for Linux and PengVIn.** Design a livery on your own car, use it in the game and share it if you like.
+**A 3D car livery editor for PengVIn.** Design a livery on your own car, use it in the game and share it if you like.
 
 ### [Browse and share liveries at gtavinylstudios.com](https://gtavinylstudios.com)
 
-This is a Linux port by Almyt of [Vinyl Studio](https://github.com/drdredd007/VinylStudio), the original Windows editor by drdredd007 and contributors. On Windows, use the original.
+This is a PengVIn port by Almyt of [Vinyl Studio](https://github.com/drdredd007/VinylStudio), the original Windows editor by drdredd007 and contributors. On Windows, use the original.
 
 [Install](#install) · [How to use](#how-to-use) · [Controls](#controls) · [Help](#help) · [Build from source](#build-from-source)
 
