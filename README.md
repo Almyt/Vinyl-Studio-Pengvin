@@ -74,8 +74,6 @@ The native exporter is based on upstream Vinyl Studio v1.3.2 (commit `f6f1f2bdf1
 
 To build from source, install Rust stable (with Cargo), Python 3.11+, a C++17 compiler, pkg-config and FUSE 3 development headers. Run `bash build.sh`. The upstream preparation script retrieves and checks the pinned OpenRage inputs. The build does not require game files. A clean runtime package is placed under `package/vinyl-studio`. Run `bash install.sh` for local installation.
 
-See [RELEASING.md](RELEASING.md) in the source repository for release and catalog generation.
-
 ## License
 
 MIT. Original Vinyl Studio by drdredd007 and Vinyl Studio contributors; PengVIn port by Almyt. The PengVIn ABI header and OpenRage reader retain their own copyright and license notices. See LICENSE, ThirdParty.txt, the included SDK header and OpenRage license. The mount helpers dynamically link the operating system's libfuse (LGPL 2.1); the release includes the libfuse license and source reference.
