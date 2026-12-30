@@ -1,0 +1,89 @@
+// Exercise browser file detection and transport, the real Python worker,
+// editor open, edit and save. No network, game installation or fixture writes unless VINYL_EDITED_CASE is specified.
+import fs from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';
+import {readProject, writeProject, serialize, shapes} from '../web/project.js';
+import {placeLayer} from '../web/tools.js';
+import {sprite, installedFaces} from '../web/text.js';
+
+const cars=[{code:'comet7'},{code:'dominator7'}];
+const loadImage=async()=>({width:8,height:8});
+const open=async blob=>readProject(blob,api,cars,loadImage);
+const save=doc=>writeProject(serialize(doc),api,()=>{throw Error('Unexpected copy warning')});
+async function api(path,options){
+  assert.equal(options.method,'POST');
+  const action=path.split('/')[1];
+  const result=spawnSync(process.env.PYTHON||'python3',['-B','-c',[
+    'import sys,json,project_io',
+    'meta,payload=project_io.translate(sys.stdin.buffer.read(int(sys.argv[2])),sys.argv[1],{"comet7","dominator7"})',
+    'sys.stdout.buffer.write(json.dumps(meta).encode()+b"\\n"+payload)'
+  ].join('\n'),action,String(options.body.size)],{timeout:25000,cwd:fileURLToPath(new URL('../',import.meta.url)),
+      input:Buffer.from(await options.body.arrayBuffer()),maxBuffer:28*1024*1024});
+  if(result.status!==0) throw Error(result.stderr.toString());
+  const i=result.stdout.indexOf(10);
+  return new Response(result.stdout.subarray(i+1),{headers:{'X-Vinyl-Info':result.stdout.subarray(0,i).toString()}});
+}
+const types=new Set();
+for(const path of process.argv.slice(2)){
+  const input=new Blob([fs.readFileSync(path)]);
+  const {design,format}=await open(input);
+  assert.equal(format,path.endsWith('.vinyl')?'vinyl':'vinyl-linux');
+  design.layers.forEach(l=>types.add(l.type));
+  const baseline=serialize(design);
+  const win=await save(design);
+  assert.equal(win.format,'vinyl');
+  const {design:again}=await open(win.blob);
+  assert.deepEqual(serialize(again),baseline);
+  const row=again.layers.find(l=>l.type==='text')||again.layers[0];
+  row.angle=-21.25;row.flip=!row.flip;row.opacity=72;
+  if(row.type==='text'){row.text='Still editable';row.italic=!row.italic}
+  // Exercise an actual panel transfer without modifying the input sample.
+  if(row.plane==='sides' && row.type==='text'){
+    Object.assign(row,placeLayer(row,'top',{x:50,y:16},[2,4,1]));
+  }
+  const edited=await save(again);
+  assert.deepEqual(serialize((await open(edited.blob)).design),serialize(again));
+  if(path===process.env.VINYL_WINDOWS_SAMPLE && process.env.VINYL_EDITED_CASE)
+    fs.writeFileSync(process.env.VINYL_EDITED_CASE,Buffer.from(await edited.blob.arrayBuffer()),{flag:'wx',mode:0o600});
+  console.log('PASS direct open, round trip, edit, shared save, reopen',path);
+}
+if(process.argv.length>3)assert.deepEqual(types,new Set(shapes));
+await assert.rejects(open(new Blob(['broken'])),/Expected a Vinyl Studio/);
+const failure=async()=>{throw Error('Test failure')};
+await assert.rejects(writeProject({layers:[]},failure,()=>true),/Test failure/);
+const fake=async()=>new Response('test',{headers:{'X-Vinyl-Info':JSON.stringify({rasterized:true,warning:'Legacy text'})}});
+assert.equal(await writeProject({layers:[]},fake,()=>false),null);
+assert.equal((await writeProject({layers:[]},fake,()=>true)).format,'vinyl');
+assert.equal(sprite({_mask:123}),123);
+let accessed=false;
+await assert.rejects(installedFaces([{type:'text',font:0}],async()=>[
+  {family:'Unrelated',fullName:'Unrelated',blob(){accessed=true}}
+]),/No matching/);
+assert.equal(accessed,false);
+console.log('PASS malformed input, save failure, copy confirmation and font privacy');
+
+await assert.rejects(installedFaces([{type:'text',font:0}],async()=>{throw Error('Denied')}),/Load font files/);
+console.log('PASS denied font access offers file picker');
+
+// A small RGBA lettering mask with one transparent pixel exercises the real
+// shared-copy path. Firefox separately checks capture from the Text button.
+const mask='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAF0lEQVR4nAXBAQ0AAADCIGb/zhdA1argR9wH+weEfm4AAAAASUVORK5CYII=';
+const systemText={version:2,code:'comet7',paint:'#ffffff',name:'System',id:'',parts:[],description:'',
+  layers:[{type:'text',name:'Text',text:'Hi',visible:true,opacity:80,angle:15,flip:false,readable:true,
+    plane:'top',x:50,y:16,w:20,h:10,color:'#223344',family:'DejaVu Serif',italic:true,mask}]};
+const prompts=[];
+const copy=await writeProject(systemText,api,message=>{prompts.push(message);return true});
+assert.equal(copy.format,'vinyl');
+assert.equal(prompts.length,1);
+assert.match(prompts[0],/images in Windows/);
+const restored=(await open(copy.blob)).design;
+const decal=restored.layers[0];
+assert.equal(decal.type,'text');
+assert.ok(decal.mask.startsWith('data:image/png;base64,'));
+assert.deepEqual([decal.family,decal.italic,decal.text],['DejaVu Serif',true,'Hi']);
+assert.deepEqual([decal.plane,decal.y,decal.opacity,decal.angle],['top',16,80,15]);
+const resaved=await writeProject(serialize(restored),api,()=>true);
+assert.deepEqual(serialize((await open(resaved.blob)).design),serialize(restored));
+console.log('PASS portable text, typeface, italic, placement and repeated .vinyl save');

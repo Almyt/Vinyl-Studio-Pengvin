@@ -1,81 +1,151 @@
-# Vinyl Studio Pengvin
+<p align="center">
+  <a href="https://gtavinylstudios.com"><img src="native/banner.jpg" alt="Find a livery or share your own on our website" width="100%"></a>
+</p>
 
-A Linux port of [Vinyl Studio](https://github.com/drdredd007/VinylStudio) by drdredd007 and Vinyl Studio contributors, adapted for PengVIn by Almyt.
+# Vinyl Studio PengVIn
 
-Create vehicle liveries from images, text and shapes in a local browser-based 3D editor. Inspect the vehicle from any angle, import an exact UV atlas or export a painting template. Publish your design to Vice Auto Customs using Vinyl Studio's original exporter.
+**A 3D car livery editor for PengVIn.** Design a livery on your own car, use it in the game and share it if you like.
 
-## Requirements
+### [Browse and share liveries at gtavinylstudios.com](https://gtavinylstudios.com)
 
-- Linux x86-64, glibc 2.35 or later.
-- PengVIn with native mod ABI 1.8 or later.
-- A supported local game installation configured in PengVIn.
-- Python 3.11+, FUSE 3 (library ABI 3 or 4), ImageMagick, a systemd user session, and a WebGL 2-capable browser.
+This is [Vinyl Studio](https://github.com/drdredd007/VinylStudio) ported to Linux for PengVIn. The original Windows editor is by drdredd007 and contributors. On Windows, use the original.
 
-Use your distribution's package manager to install missing runtime dependencies. For example:
+[Required software](#required-software) · [Install](#install) · [How to use](#how-to-use) · [Controls](#controls) · [Help](#help) · [Build from source](#build-from-source)
 
-| Distribution | Packages |
-| --- | --- |
-| Debian / Ubuntu | `sudo apt install python3 fuse3 imagemagick zenity` |
-| Fedora | `sudo dnf install python3 fuse3 imagemagick zenity` |
-| Arch Linux | `sudo pacman -S python fuse3 imagemagick zenity` |
+## Required software
 
-Zenity is optional; it provides the game-folder picker if automatic detection fails. On distributions with Python 3.10 or earlier, install Python 3.11 or newer separately. Non-systemd and musl distributions are not supported by this release.
+Do this first. The editor won't work without these free programs.
 
-## Install from PengVIn
+1. Open the **Terminal** app on your computer.
+2. Find your Linux system below and copy its line.
+3. Paste it with **Ctrl+Shift+V** and press **Enter**.
+4. Type your computer password and press **Enter**. Nothing shows while you type, and that's normal.
+5. If it asks to continue, type **y** and press **Enter**.
 
-Open **Mods → Browse → Sources** and add the public repository URL containing the release catalog. Select **Vinyl Studio Pengvin**, install it and enable it when ready. Close the game and launcher before opening the editor for the first time.
-
-Run the included `start.sh` from the installed mod directory. With the default PengVIn mods folder:
+**Ubuntu, Linux Mint, Pop!_OS or Debian**
 
 ```bash
-bash "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods/vinyl-studio/start.sh"
+sudo apt install python3 python3-pil fontconfig fuse3 imagemagick zenity
 ```
 
-If you selected a custom mods directory in PengVIn, run that installation's `vinyl-studio/start.sh` instead. The editor detects the game directory from PengVIn's configuration. If needed, use `start.sh --game "/path/to/Game"` or select a folder when prompted.
+**Fedora or Nobara**
 
-The first run also creates a **Vinyl Studio Pengvin** application-menu shortcut for subsequent launches. The editor listens only on localhost. No accounts or external services are required.
+```bash
+sudo dnf install python3 python3-pillow fontconfig fuse3 imagemagick zenity
+```
 
-### Manual installation
+**Arch, CachyOS, EndeavourOS or Manjaro**
 
-Extract the Linux release's `vinyl-studio/` directory into the active PengVIn mods directory. Do not mix files from different release versions. Launch the editor as described above.
+```bash
+sudo pacman -S python python-pillow fontconfig fuse3 imagemagick zenity
+```
+
+If you already have some of them, that's fine. Run the line anyway.
+
+You also need 64-bit Linux with systemd, PengVIn set up with your game, Python 3.11 or newer (Ubuntu 24.04, Linux Mint 22, Debian 12 or later) and a modern web browser with WebGL 2.
+
+## Features
+
+- Build designs from images, text and shapes, and see them on the car in 3D.
+- Drag, resize and rotate artwork directly on the car.
+- Paint supported body parts, such as spoilers.
+- Use the fonts installed on your computer.
+- Export a UV template and paint it in any image editor.
+- Save `.vinyl` projects that open on both Linux and Windows.
+- Add up to 16 liveries to the game at once.
+
+## Install
+
+Install the [required software](#required-software) first.
+
+### 1. Install the mod
+
+In PengVIn, open **Mods → Browse**, find **Vinyl Studio PengVIn** and install it.
+
+### 2. Open the editor for the first time
+
+Close the game and PengVIn, then run this in a terminal:
+
+```bash
+bash ~/.local/share/PengVIn/mods/vinyl-studio/start.sh
+```
+
+The editor opens in your web browser and runs only on your computer. Next time, open **Vinyl Studio PengVIn** from your applications menu.
+
+If you moved your PengVIn mods folder, run `vinyl-studio/start.sh` from there instead. If the editor can't find your game, add `--game "/path/to/Game"` to the end of the command.
 
 ## How to use
 
-1. Close the game and PengVIn.
-2. Open **Vinyl Studio Pengvin** from your Linux applications menu. On first use, run the command in the installation section above.
-3. Select the car you want to customize.
-4. Import images, add text or shapes, and preview your design in 3D.
-5. Click **Add to game** and wait for the process to finish.
-6. Launch PengVIn with the mod enabled.
-7. Visit **Vice Auto Customs → Customizable Liveries → Vinyl Studio** to purchase and equip your livery.
+### Get a design
 
-### Additional features
+- **Make your own:** pick a car, then add images, text and shapes.
+- **Download one:** find a design at [gtavinylstudios.com](https://gtavinylstudios.com), then click the **Open project** icon and choose the `.vinyl` file.
 
-- Use **Export UV template** to create a wrap in Photoshop, GIMP or another image editor.
-- Import a completed wrap using **+ UV atlas**.
-- Use **Save project** to continue editing a design later.
-- Install up to 16 custom liveries at once.
+### Fine-tuning
 
-### Notes
+For fine-tuning, use the UV template: a flat picture of the whole car that you can paint yourself or with AI help.
 
-The game's default color and pattern options remain available. Fully opaque wraps cover the base paint, so those color choices may have no visible effect. Not every vehicle supports publication; the editor displays whether a selected model supports it. The current output texture resolution is 2048 × 2048.
+1. Pick your car and click **Export UV template**.
+2. Paint over it in an image editor such as GIMP, Krita or Photoshop, or use an AI image tool. Keep the picture square and every car part in the same place.
+3. Save it as a PNG, click **UV atlas** in the editor and choose your picture.
+4. Turn the car around in 3D and check the edges.
 
-## Storage and removal
+### Put it in the game
 
-Your generated library, archive layers and service state are stored separately from the replaceable package, in the mod's `.pengvin/data/vinyl-studio` directory. The game's original files and saves are not modified by the installer or exporter. Back up your editable projects and library before updating or removing a mod.
+1. With the game and PengVIn closed, click **Add to game** and wait for it to finish.
+2. Turn the mod on in PengVIn and start the game.
+3. Drive the same car model to **Vice Auto Customs**, then open **Appearance → Customizable Liveries → Vinyl Studio**.
 
-To stop the archive view permanently, close the game and launcher, run the installed `uninstall.sh`, then remove the mod through PengVIn. This preserves the library. Disable other mods that overlay the same archives; the native loader does not merge conflicting overlays.
+Some cars don't support custom liveries. For those, the editor shows **PNG export only** under the car's name.
 
-If the title cannot find the archive view after logging in or mounting an external game drive, reopen the editor. For troubleshooting, use the PengVIn run log and `journalctl --user -u vinyl-studio-view.service -n 40`.
+### Share it
 
-## Source and build
+Click **Save** to get your `.vinyl` file, take a few pictures of the car and [upload them to the website](https://gtavinylstudios.com/#upload). The **PNG** button only exports a flat texture.
 
-The native exporter is based on upstream Vinyl Studio v1.3.2 (commit `f6f1f2bdf11169207c9cc9ac0ef4e45f4ec9c71d`). Its catalog, texture encoding, shop registration and pricing logic are retained. The Linux port adds a verifier command, a browser editor and a PengVIn native archive overlay. The Windows WPF editor and its ASI plugin are not included. The Linux editor currently supports body liveries, not the upstream separate body-part painting workflow.
+## Controls
 
-To build from source, install Rust stable (with Cargo), Python 3.11+, a C++17 compiler, pkg-config and FUSE 3 development headers. Run `bash build.sh`. The upstream preparation script retrieves and checks the pinned OpenRage inputs. The build does not require game files. A clean runtime package is placed under `package/vinyl-studio`. Run `bash install.sh` for local installation.
+| Action | Control |
+| --- | --- |
+| Select artwork on the car | **Q**, then click |
+| Move | **W**, then drag |
+| Resize | Drag a corner |
+| Rotate | Drag just outside a corner. Hold **Shift** for 15° steps |
+| Turn the camera | Right mouse button |
+| Slide the camera | Middle mouse button |
+| Cancel a drag | **Escape** |
+| Undo / redo | **Ctrl+Z** / **Ctrl+Shift+Z** |
+| Open / save | **Ctrl+O** / **Ctrl+S** |
 
-## License
+**Hood**, **Roof** and **Trunk** move the selected artwork to that panel. Turn off **Follow surface** if you want artwork to stay in one fixed direction while you move it.
 
-MIT. Original Vinyl Studio by drdredd007 and Vinyl Studio contributors; PengVIn port by Almyt. The PengVIn ABI header and OpenRage reader retain their own copyright and license notices. See LICENSE, ThirdParty.txt, the included SDK header and OpenRage license. The mount helpers dynamically link the operating system's libfuse (LGPL 2.1); the release includes the libfuse license and source reference.
+## Help
 
-No game assets, saves, textures, models, personal artwork or generated game archives are distributed. Preview and exports are generated locally from the user's own installation and artwork.
+- **A `.vinyl` file won't open or save:** run the [required software](#required-software) command again. Projects can be up to 25 MB.
+- **Text looks different on Windows:** click **Keep appearance in Windows** before saving. Your lettering is then saved as a picture.
+- **The livery isn't in the shop:** check that the mod is on, that you're in the same car model and that you're at Vice Auto Customs. Then close the game and PengVIn, and open the editor again.
+- **It conflicts with another mod:** turn off other mods that change the same game files.
+
+Still stuck, or have an idea? [Post it on the feedback board](https://gtavinylstudios.com/#feedback).
+
+## Update or remove
+
+Before updating, close the game, PengVIn and the editor, and keep a copy of your projects. Older `.vinyl-linux` projects still open. Click **Save** to convert them.
+
+To remove the mod, close the game and PengVIn, run `uninstall.sh` from the mod's folder, then remove it in PengVIn. Your liveries are kept in `.pengvin/data/vinyl-studio` inside your mods folder. The mod does not change the game's original files or your saves.
+
+## Build from source
+
+You need Rust stable, Python 3.11 or newer, a C++17 compiler, pkg-config and the FUSE 3 development files.
+
+```bash
+bash build.sh
+bash install.sh
+```
+
+The finished package is placed in `package/vinyl-studio`. The exporter is based on Vinyl Studio v1.3.2.
+
+## Credits and license
+
+MIT. Original Vinyl Studio by drdredd007 and contributors. Ported to Linux for PengVIn. Other included code keeps its own license: see [LICENSE](LICENSE), [ThirdParty.txt](ThirdParty.txt) and the [OpenRage license](upstream/OpenRage-LICENSE.txt). The mount helpers use your system's libfuse (LGPL 2.1).
+
+No game files are included. Everything is made on your computer from your own game and artwork.

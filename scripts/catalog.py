@@ -12,7 +12,10 @@ p.add_argument("--repo",required=True)
 p.add_argument("--tag",required=True)
 p.add_argument("archive",type=Path)
 p.add_argument("output",type=Path)
+p.add_argument("--gallery-origin",help="Approved HTTPS hostname for a future public catalog")
 a=p.parse_args()
+if a.gallery_origin and not re.fullmatch(r"https://[a-zA-Z0-9.-]+",a.gallery_origin):
+    p.error("Expected an HTTPS origin without a path, credentials or trailing slash")
 root=Path(__file__).resolve().parents[1]
 mod=tomllib.loads((root/"native/mod.toml").read_text())
 if a.tag != "v"+mod["version"]:
@@ -24,7 +27,7 @@ with a.archive.open("rb") as f:
 now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 entry={
     "id":"vinyl-studio",
-    "added":now,
+    "added":"2026-12-27T16:01:41Z",  # first listing; must not change on updates
     "updated":now,
     "license":"MIT",
     "requires":[],
@@ -33,11 +36,14 @@ entry={
     "version":mod["version"],
     "author":mod["author"],
     "category":"Vehicles",
-    "summary":"Local vehicle livery editor and native workshop integration.",
+    "summary":"Design car liveries in 3D, use them in the title and share them online.",
     "description":mod["description"],
     "library":mod["library"],
+    "icon":(root/"native/icon.svg").read_text(),
     "upstream":"https://github.com/drdredd007/VinylStudio",
-    "notes":"Close the game and launcher, then run bash \"$HOME/.local/share/PengVIn/mods/vinyl-studio/start.sh\" (or use your custom mods path). Requires Python 3.11+, FUSE 3 (ABI 3 or 4), ImageMagick and a systemd user session. Activate published liveries in the editor, then purchase through Vice Auto Customs.",
+    "notes":"Close the title and launcher, then run bash \"$HOME/.local/share/PengVIn/mods/vinyl-studio/start.sh\" (or use your custom mods path). Requires Python 3.11+, FUSE 3 (ABI 3 or 4), ImageMagick and a systemd user session. Install Pillow for .vinyl projects and Fontconfig for local fonts. Older .vinyl-linux projects open for import. Use Move to scale on corner grips or rotate just outside them. Open Feedback in the editor to suggest a feature.",
     "prebuilt":{"repo":a.repo,"tag":a.tag,"asset":a.archive.name,"sha256":digest,"size":a.archive.stat().st_size},
 }
+if a.gallery_origin:
+    entry['notes']+=" Feedback at "+a.gallery_origin+"/#feedback"
 a.output.write_text(json.dumps({"schema_version":1,"mods":[entry]},indent=2)+"\n")

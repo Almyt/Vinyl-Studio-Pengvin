@@ -43,7 +43,7 @@ def select_mount_helper(bindir=None):
             errors.append(name + ": " + (probe.stderr.strip() or probe.stdout.strip() or f"exit {probe.returncode}"))
         except (OSError, subprocess.TimeoutExpired) as e:
             errors.append(name + ": " + str(e))
-    detail = "\n".join(errors) or "No executable mount helper found. Reinstall Vinyl Studio Pengvin."
+    detail = "\n".join(errors) or "No executable mount helper found. Reinstall Vinyl Studio PengVIn."
     raise b.Error("No compatible FUSE mount helper. Install your distribution's FUSE 3 runtime "
                   "(libfuse3.so.3 or libfuse3.so.4) and reopen the editor.\n" + detail)
 
@@ -133,7 +133,7 @@ def wait():
 def activate(game,gen,bridge):
     b.check_closed()
     if not installed() or not SELECTION.is_file():
-        raise b.Error("Open Vinyl Studio Pengvin once to configure it.")
+        raise b.Error("Open Vinyl Studio PengVIn once to configure it.")
     select_mount_helper()
     old_game,old_gen,_ = active()
     stop()
@@ -164,7 +164,7 @@ def q(value):
     return '"'+str(value).replace("\\","\\\\").replace('"','\\"').replace("%","%%").replace("$","$$")+'"'
 
 def service_text():
-    return ("[Unit]\nDescription=Vinyl Studio Pengvin archive view\n"
+    return ("[Unit]\nDescription=Vinyl Studio PengVIn archive view\n"
             "ConditionPathExists="+str(ACTIVE).replace("%","%%")+"\n"
             "ConditionPathExists="+str(MOD/"mod.toml").replace("%","%%")+"\n"
             "[Service]\nType=simple\nExecStart="+q(sys.executable)+" "+q(MOD/"deploy.py")+" serve\n"
@@ -192,7 +192,7 @@ def desktop_entry():
         return
     # Desktop Entry exec arguments escape spaces and reserved characters.
     value = target.replace("\\","\\\\").replace('"','\\"').replace("`","\\`").replace("$","\\$").replace("%","%%")
-    b.atomic(path,"[Desktop Entry]\nType=Application\nName=Vinyl Studio Pengvin\n"
+    b.atomic(path,"[Desktop Entry]\nType=Application\nName=Vinyl Studio PengVIn\n"
              "Comment=Create and install vehicle liveries\nIcon=applications-graphics\n"
              'Exec=bash "'+value+'"\nTerminal=true\nCategories=Graphics;Game;\n'+marker+"\n")
 
@@ -200,7 +200,7 @@ def setup(explicit=None):
     if os.getuid()==0:
         raise b.Error("Run as your regular desktop user, without sudo.")
     if not installed():
-        raise b.Error("Install Vinyl Studio Pengvin through the Mod Browser first.")
+        raise b.Error("Install Vinyl Studio PengVIn through the Mod Browser first.")
     prerequisites()
     if SELECTION.exists():
         game,gen,_ = active()
@@ -258,7 +258,7 @@ def install(explicit=None):
     print("Installed:",MOD)
     # Start configuration in the installed copy, with its own paths.
     b.run(sys.executable,MOD/"deploy.py","setup","--game",game)
-    print("Enable Vinyl Studio Pengvin in PengVIn. Open the editor with:")
+    print("Enable Vinyl Studio PengVIn in PengVIn. Open the editor with:")
     print("bash "+str(MOD/"start.sh"))
 
 def uninstall():
@@ -272,7 +272,7 @@ def uninstall():
     if shortcut.is_file() and "X-VinylStudioPengvin=true" in shortcut.read_text():
         shortcut.unlink()
     print("Archive service removed. Your library is preserved in",DATA)
-    print("Remove Vinyl Studio Pengvin in the launcher if desired.")
+    print("Remove Vinyl Studio PengVIn in the launcher if desired.")
 
 def main():
     parser=argparse.ArgumentParser()
